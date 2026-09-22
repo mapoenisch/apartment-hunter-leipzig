@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.worktrees/
 
 # Lokale Datenbank & Laufzeitdaten (persönliche Wohnungssuche-Daten)
 data/*.db
