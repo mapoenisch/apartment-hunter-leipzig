@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Lokale Datenbank & Laufzeitdaten (persönliche Wohnungssuche-Daten)
+data/*.db
+data/*.sqlite3
+
+# Lokale Konfiguration mit persönlichen Angaben (falls getrennt von versionierten Vorlagen)
+config/local_*.yaml
+
+# Generiertes Dashboard (wird bei jedem Lauf neu gebaut)
+dashboard/index.html
