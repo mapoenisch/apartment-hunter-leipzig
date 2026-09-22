@@ -1,0 +1,47 @@
+from datetime import datetime
+
+from models import Listing
+from storage.db import get_connection, upsert_listing, get_active_listings
+
+
+def _sample_listing(external_id="1", kaltmiete=400.0):
+    return Listing(
+        source="vlw_eg",
+        external_id=external_id,
+        title="Test-Wohnung",
+        address="Teststr. 1",
+        stadtteil="Zentrum",
+        kaltmiete=kaltmiete,
+        link="https://example.com/1",
+        vermietertyp="genossenschaft",
+        gefunden_am=datetime(2026, 9, 22, 10, 0, 0),
+    )
+
+
+def test_upsert_fuegt_neues_listing_ein(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        ist_neu = upsert_listing(conn, _sample_listing())
+    assert ist_neu is True
+
+
+def test_upsert_erkennt_duplikat(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        upsert_listing(conn, _sample_listing())
+        ist_neu = upsert_listing(conn, _sample_listing())
+    assert ist_neu is False
+
+
+def test_get_active_listings_filtert_aussortierte(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        upsert_listing(conn, _sample_listing(external_id="1"))
+        upsert_listing(conn, _sample_listing(external_id="2"))
+        conn.execute("UPDATE listings SET status = 'aussortiert' WHERE external_id = '2'")
+
+    with get_connection(db_path) as conn:
+        aktive = get_active_listings(conn)
+
+    assert len(aktive) == 1
+    assert aktive[0]["external_id"] == "1"
