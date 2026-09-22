@@ -24,13 +24,11 @@ def _laden():
 
 
 def test_ausschluss_bei_ueberschrittener_mietobergrenze():
-    kriterien, config, _ = _laden()
-    listing = {
-        "kaltmiete": 650.0, "groesse_m2": 40, "zimmer": 2, "ausstattung": [],
-        "vermietertyp": "genossenschaft", "genossenschaftsanteil_eur": 1000,
-        "nebenkosten": 100, "wbs_pflicht": False, "stadtteil": "Zentrum",
-        "gefunden_am": "2026-09-22",
-    }
+    kriterien, config, testfaelle = _laden()
+    nach_name = {fall["name"]: fall["listing"] for fall in testfaelle}
+
+    # Test fixture from test_listings.json
+    listing = nach_name["ueber_mietobergrenze_ausschluss"]
     score, details, status = score_listing(listing, kriterien, config, heute=date(2026, 9, 22))
     assert status == "aussortiert"
     assert score == 0.0

@@ -1,15 +1,16 @@
 from datetime import date, datetime
 
 
-def _score_groesse_zimmer(listing: dict, kriterien: dict) -> float:
+def _score_groesse_zimmer(listing: dict, kriterien: dict, config: dict) -> float:
     wunschgroesse = kriterien["wunschgroesse_m2"]
     wunschzimmer = kriterien["wunschzimmer"]
 
     groesse_m2 = listing.get("groesse_m2") or 0
     zimmer = listing.get("zimmer") or 0
 
-    groesse_score = min(10.0, 10.0 * (groesse_m2 / wunschgroesse)) if wunschgroesse else 0.0
-    zimmer_score = min(10.0, 10.0 * (zimmer / wunschzimmer)) if wunschzimmer else 0.0
+    max_per_dimension = config["max_points"]["groesse_zimmer"] / 2
+    groesse_score = min(max_per_dimension, max_per_dimension * (groesse_m2 / wunschgroesse)) if wunschgroesse else 0.0
+    zimmer_score = min(max_per_dimension, max_per_dimension * (zimmer / wunschzimmer)) if wunschzimmer else 0.0
     return groesse_score + zimmer_score
 
 
@@ -30,7 +31,9 @@ def _score_gestaffelt(wert: float, schwellen: list[dict]) -> float:
 def _score_genossenschaftsanteil(listing: dict, config: dict) -> float:
     if listing.get("vermietertyp") != "genossenschaft":
         return config["max_points"]["genossenschaftsanteil"] / 2
-    anteil = listing.get("genossenschaftsanteil_eur") or 0
+    anteil = listing.get("genossenschaftsanteil_eur")
+    if anteil is None:
+        return config["max_points"]["genossenschaftsanteil"] / 2
     return _score_gestaffelt(anteil, config["genossenschaftsanteil_schwellen"])
 
 
@@ -79,7 +82,7 @@ def score_listing(
 
     max_points = config["max_points"]
     breakdown = {
-        "groesse_zimmer": _score_groesse_zimmer(listing, kriterien),
+        "groesse_zimmer": _score_groesse_zimmer(listing, kriterien, config),
         "ausstattung": _score_ausstattung(listing, config),
         "genossenschaftsanteil": _score_genossenschaftsanteil(listing, config),
         "privater_vermieter_bonus": (
