@@ -1,4 +1,5 @@
 import re
+import time
 
 from adapters.base import SourceAdapter
 from adapters.browser_utils import launch_page
@@ -10,6 +11,7 @@ SEARCH_URL = (
 )
 MAX_WARMMIETE = 650
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
+MIETOBJEKTNUMMER_LABEL = "Mietobjektnummer (Angebotsobjekt)"
 
 _DETAIL_EXTRACTION_JS = """
 () => {
@@ -32,24 +34,50 @@ class LwbAdapter(SourceAdapter):
         listings = []
         with launch_page() as page:
             page.goto(SEARCH_URL, timeout=30000)
-            page.get_by_text("Ich suche eine Wohnung", exact=True).click()
+            page.get_by_role("button", name="Ich suche eine Wohnung", exact=False).first.click()
             page.locator("text=Gesamtmiete bis").locator("xpath=following::input[1]").fill(str(MAX_WARMMIETE))
             page.get_by_role("button", name="Suchen").click()
             page.wait_for_selector(".formitem-generic", timeout=30000)
 
+            # Die Ergebnisliste ist eine Master-Detail-Ansicht: ein Klick auf
+            # eine Karte aktualisiert das Detail-Panel in-place, es findet
+            # keine Navigation statt (kein go_back() nötig/möglich).
             anzahl = page.locator(".formitem-generic").count()
+            vorherige_mietobjektnummer = None
             for index in range(anzahl):
                 try:
                     page.locator(".formitem-generic").nth(index).click()
-                    page.wait_for_selector("h6", timeout=15000)
-                    rohdaten = page.evaluate(_DETAIL_EXTRACTION_JS)
+                    rohdaten = _warte_auf_stabiles_detail(page, vorherige_mietobjektnummer)
+                    vorherige_mietobjektnummer = rohdaten["felder"].get(MIETOBJEKTNUMMER_LABEL)
+                    rohdaten["link"] = page.url
                     listings.append(_build_listing(rohdaten))
-                    page.go_back()
-                    page.wait_for_selector(".formitem-generic", timeout=30000)
                 except Exception as exc:
                     print(f"LWB: Inserat Nr. {index + 1} übersprungen: {exc}")
                     continue
         return listings
+
+
+def _warte_auf_stabiles_detail(
+    page, vorherige_mietobjektnummer: str | None, timeout_s: float = 20.0, poll_s: float = 0.25
+) -> dict:
+    """Wartet nach einem Klick, bis das Detail-Panel eine neue, eingeschwungene
+    Mietobjektnummer zeigt. Ein einzelner Textwechsel reicht als Signal nicht:
+    das Panel aktualisiert seine Felder asynchron und nacheinander (Mietobjekt-
+    nummer oft vor Stadtteil/Miete), live gegen die echte Seite verifiziert
+    lieferte ein einzelner Wechsel-Check bei jedem zweiten Klick eine Mischung
+    aus altem und neuem Inserat oder ließ Karten ganz ausfallen. Erst wenn
+    zwei aufeinanderfolgende Abfragen denselben (neuen) Wert liefern, gilt
+    das Panel als eingeschwungen."""
+    deadline = time.monotonic() + timeout_s
+    letzte_mietobjektnummer = None
+    while time.monotonic() < deadline:
+        page.wait_for_timeout(int(poll_s * 1000))
+        rohdaten = page.evaluate(_DETAIL_EXTRACTION_JS)
+        mon = rohdaten["felder"].get(MIETOBJEKTNUMMER_LABEL)
+        if mon and mon != vorherige_mietobjektnummer and mon == letzte_mietobjektnummer:
+            return rohdaten
+        letzte_mietobjektnummer = mon
+    raise TimeoutError(f"LWB-Detailpanel wurde nicht stabil (letzter Wert: {letzte_mietobjektnummer!r})")
 
 
 def _parse_euro(value: str) -> float:
@@ -92,7 +120,7 @@ def _build_listing(rohdaten: dict) -> Listing:
         address="",
         stadtteil=felder.get("Stadtteil", ""),
         kaltmiete=kaltmiete,
-        link=SEARCH_URL,
+        link=rohdaten.get("link", SEARCH_URL),
         vermietertyp="gesellschaft",
         nebenkosten=nebenkosten,
         warmmiete=warmmiete,
