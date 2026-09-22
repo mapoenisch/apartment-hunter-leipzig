@@ -12,6 +12,20 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## Setup: Playwright (für LWB- und Immowelt-Adapter)
+
+```bash
+playwright install chromium
+```
+
+Einmalig nach `pip install -r requirements.txt` nötig – lädt einen headless Chromium-Browser herunter.
+
+## Setup: Kleinanzeigen-Mail-Adapter
+
+1. `cp config/local_kleinanzeigen.yaml.example config/local_kleinanzeigen.yaml`
+2. Trage deine Gmail-Adresse und dein Gmail-App-Passwort ein (siehe Anleitung im Chat-Verlauf: [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)).
+3. **Bekannte Einschränkung:** Der Mail-Parser (`adapters/kleinanzeigen_mail.py`, Funktion `_parse_alert_mail`) basiert auf einer nicht an einer echten Mail verifizierten Struktur. Sobald die erste echte Suchauftrag-Benachrichtigung eintrifft, prüfe den tatsächlichen HTML-Aufbau (z.B. "Nachricht als Quelltext anzeigen" im Mail-Client) und passe die Funktion bei Bedarf an.
+
 ## Suchlauf starten
 
 ```bash
@@ -29,6 +43,6 @@ python -m pytest
 
 ## Aktueller Stand (Plan 1 von 3 – MVP)
 
-- ✅ Quelle: VLW eG (Genossenschaft)
-- ⏳ Plan 2: weitere Genossenschaften, ImmoScout24, Immowelt, WG-Gesucht, Kleinanzeigen (E-Mail)
+- ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
+- ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
 - ⏳ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration

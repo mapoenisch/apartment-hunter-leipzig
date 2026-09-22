@@ -49,6 +49,10 @@
   Marc dafür keine Präferenz genannt hat.
 - WBS-Bonus wird nur vergeben, wenn `wbs_pflicht` per Keyword-Suche im Text erkannt
   wurde – nicht jede Quelle kennzeichnet das strukturiert.
+- Ab Plan 2 wird bei Quellen ohne strukturiertes Stadtteil-Feld (BGL) der Stadtteil per Textsuche
+  (`stadtteile.finde_stadtteil`) aus der Objekt-/Lagebeschreibung erkannt. Das ist ein Best-Effort-
+  Ansatz: Erwähnt eine Beschreibung keinen der 63 bekannten Stadtteil-Namen wörtlich, bleibt das
+  Feld leer und der Stadtteil-Modifier neutral (0).
 
 ## Integration
 
