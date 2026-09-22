@@ -50,14 +50,18 @@ def run(
                     neue_treffer += 1
 
         for row in get_active_listings(conn):
-            row_dict = dict(row)
-            row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
-            score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
-            neuer_status = status if status == "aussortiert" else row_dict["status"]
-            conn.execute(
-                "UPDATE listings SET score = ?, score_details = ?, status = ? WHERE id = ?",
-                (score, json.dumps(details), neuer_status, row["id"]),
-            )
+            try:
+                row_dict = dict(row)
+                row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
+                score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
+                neuer_status = status if status == "aussortiert" else row_dict["status"]
+                conn.execute(
+                    "UPDATE listings SET score = ?, score_details = ?, status = ? WHERE id = ?",
+                    (score, json.dumps(details), neuer_status, row["id"]),
+                )
+            except Exception as exc:
+                fehler.append(f"Scoring für Listing {row['id']} ({row['title']}): {exc}")
+                continue
 
         alle_zeilen = [
             dict(r)
