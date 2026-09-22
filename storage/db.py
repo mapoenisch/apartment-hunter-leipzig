@@ -1,0 +1,95 @@
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+from models import Listing
+
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "apartment_hunter.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS listings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    address TEXT,
+    stadtteil TEXT,
+    kaltmiete REAL,
+    nebenkosten REAL,
+    warmmiete REAL,
+    kaution REAL,
+    groesse_m2 REAL,
+    zimmer REAL,
+    ausstattung TEXT,
+    vermietertyp TEXT,
+    genossenschaftsanteil_eur REAL,
+    wbs_pflicht INTEGER,
+    link TEXT,
+    gefunden_am TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'neu',
+    score REAL,
+    score_details TEXT,
+    UNIQUE(source, external_id)
+);
+"""
+
+
+@contextmanager
+def get_connection(db_path: Path = DEFAULT_DB_PATH):
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute(SCHEMA)
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
+    existing = conn.execute(
+        "SELECT id FROM listings WHERE source = ? AND external_id = ?",
+        (listing.source, listing.external_id),
+    ).fetchone()
+
+    ausstattung_json = json.dumps(listing.ausstattung)
+    gefunden_am = (listing.gefunden_am or datetime.now()).isoformat()
+
+    if existing is None:
+        conn.execute(
+            """INSERT INTO listings
+               (source, external_id, title, address, stadtteil, kaltmiete, nebenkosten,
+                warmmiete, kaution, groesse_m2, zimmer, ausstattung, vermietertyp,
+                genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                listing.source, listing.external_id, listing.title, listing.address,
+                listing.stadtteil, listing.kaltmiete, listing.nebenkosten, listing.warmmiete,
+                listing.kaution, listing.groesse_m2, listing.zimmer, ausstattung_json,
+                listing.vermietertyp, listing.genossenschaftsanteil_eur,
+                int(listing.wbs_pflicht), listing.link, gefunden_am, listing.status,
+            ),
+        )
+        return True
+
+    conn.execute(
+        """UPDATE listings SET title=?, address=?, kaltmiete=?, nebenkosten=?, warmmiete=?,
+           kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, genossenschaftsanteil_eur=?,
+           wbs_pflicht=? WHERE id=?""",
+        (
+            listing.title, listing.address, listing.kaltmiete, listing.nebenkosten,
+            listing.warmmiete, listing.kaution, listing.groesse_m2, listing.zimmer,
+            ausstattung_json, listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht),
+            existing["id"],
+        ),
+    )
+    return False
+
+
+def get_active_listings(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM listings WHERE status != 'aussortiert' ORDER BY score DESC"
+    ).fetchall()
