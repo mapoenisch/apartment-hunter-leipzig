@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Apartment Hunter Leipzig – Dashboard</title>
+<style>
+  body { font-family: -apple-system, sans-serif; margin: 2rem; background: #fafafa; }
+  h1 { font-size: 1.4rem; }
+  table { border-collapse: collapse; width: 100%; background: white; }
+  th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; }
+  th { background: #222; color: white; cursor: pointer; }
+  tr:nth-child(even) { background: #f5f5f5; }
+</style>
+</head>
+<body>
+<h1>Apartment Hunter Leipzig – aktuelle Treffer</h1>
+<p id="meta"></p>
+<table id="dashboard-table">
+<thead>
+<tr>
+  <th data-key="score">Score</th>
+  <th data-key="tier">Tier</th>
+  <th data-key="title">Titel</th>
+  <th data-key="stadtteil">Stadtteil</th>
+  <th data-key="kaltmiete">Kaltmiete</th>
+  <th data-key="groesse">Größe</th>
+  <th data-key="source">Quelle</th>
+  <th data-key="status">Status</th>
+  <th>Link</th>
+</tr>
+</thead>
+<tbody>
+{{ROWS}}
+</tbody>
+</table>
+<script>
+document.querySelectorAll("th[data-key]").forEach((th, colIndex) => {
+  th.addEventListener("click", () => {
+    const table = document.getElementById("dashboard-table");
+    const rows = Array.from(table.querySelectorAll("tbody tr"));
+    const aufsteigend = th.dataset.sortDir !== "asc";
+    rows.sort((a, b) => {
+      const av = a.children[colIndex].innerText;
+      const bv = b.children[colIndex].innerText;
+      const an = parseFloat(av), bn = parseFloat(bv);
+      const vergleich = (!isNaN(an) && !isNaN(bn)) ? an - bn : av.localeCompare(bv);
+      return aufsteigend ? vergleich : -vergleich;
+    });
+    th.dataset.sortDir = aufsteigend ? "asc" : "desc";
+    rows.forEach(row => table.querySelector("tbody").appendChild(row));
+  });
+});
+</script>
+</body>
+</html>
