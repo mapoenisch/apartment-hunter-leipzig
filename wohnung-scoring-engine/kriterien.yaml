@@ -1,0 +1,6 @@
+# Neutrale Beispielkonfiguration; eigene Werte lokal anpassen.
+mietobergrenze_warm: 700
+wunschgroesse_m2: 50
+wunschzimmer: 2
+hat_wbs: false
+stadtteile_modifier: {}
