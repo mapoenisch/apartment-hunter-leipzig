@@ -1,0 +1,119 @@
+import re
+import time
+from urllib.parse import unquote
+
+import requests
+from bs4 import BeautifulSoup
+
+from adapters.base import SourceAdapter
+from models import Listing
+
+SEARCH_URL = "https://www.vlw-eg.de/ueber-uns/wohnungsangebote/"
+USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+RATE_LIMIT_SECONDS = 1.5
+AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
+
+
+class VlwEgAdapter(SourceAdapter):
+    def fetch_listings(self) -> list[Listing]:
+        response = requests.get(SEARCH_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
+        response.raise_for_status()
+
+        overview = self._parse_search_page(response.text)
+        listings = []
+        for item in overview:
+            time.sleep(RATE_LIMIT_SECONDS)
+            detail_response = requests.get(item["link"], headers={"User-Agent": USER_AGENT}, timeout=15)
+            detail_response.raise_for_status()
+            listing = self._parse_detail_page(
+                detail_response.text,
+                external_id=item["external_id"],
+                stadtteil=item["stadtteil"],
+                link=item["link"],
+            )
+            listings.append(listing)
+        return listings
+
+    def _parse_search_page(self, html: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        overview = []
+        for article in soup.select("article[data-id]"):
+            art = article.get("data-art", "")
+            if art != "WOHNEN":
+                continue
+            link_tag = article.select_one("a[href]")
+            overview.append(
+                {
+                    "external_id": unquote(article["data-id"]),
+                    "stadtteil": article.get("data-stadtteil", "").strip(),
+                    "link": link_tag["href"] if link_tag else "",
+                    "art": art,
+                }
+            )
+        return overview
+
+    def _parse_detail_page(self, html: str, external_id: str, stadtteil: str, link: str) -> Listing:
+        soup = BeautifulSoup(html, "html.parser")
+
+        title = soup.select_one("h1").get_text(strip=True)
+        address = " ".join(
+            span.get_text(strip=True) for span in soup.select_one("address").find_all("span")
+        ) or soup.select_one("address").get_text(strip=True)
+        description = soup.select_one("p").get_text(strip=True) if soup.select_one("p") else ""
+
+        details = self._parse_detail_items(soup)
+
+        kaltmiete = self._parse_euro(details.get("Kaltmiete", "0"))
+        nebenkosten = self._parse_euro(details["Nebenkosten"]) if "Nebenkosten" in details else None
+        warmmiete = self._parse_euro(details["Gesamtmiete"]) if "Gesamtmiete" in details else None
+        genossenschaftsanteil = (
+            self._parse_euro(details["Genossenschaftsanteile"]) if "Genossenschaftsanteile" in details else None
+        )
+        groesse_m2 = self._parse_zahl(details.get("Wohnfläche"))
+        zimmer = self._parse_zahl(details.get("Zimmeranzahl"))
+
+        volltext = f"{description} {details.get('Bad', '')} {title}".lower()
+        ausstattung = [merkmal for merkmal in AUSSTATTUNGS_KEYWORDS if merkmal.lower() in volltext]
+        wbs_pflicht = "wbs" in volltext or "wohnberechtigungsschein" in volltext
+
+        return Listing(
+            source="vlw_eg",
+            external_id=external_id,
+            title=title,
+            address=address,
+            stadtteil=stadtteil,
+            kaltmiete=kaltmiete,
+            link=link,
+            vermietertyp="genossenschaft",
+            nebenkosten=nebenkosten,
+            warmmiete=warmmiete,
+            groesse_m2=groesse_m2,
+            zimmer=zimmer,
+            ausstattung=ausstattung,
+            genossenschaftsanteil_eur=genossenschaftsanteil,
+            wbs_pflicht=wbs_pflicht,
+        )
+
+    @staticmethod
+    def _parse_detail_items(soup: BeautifulSoup) -> dict:
+        details = {}
+        for item in soup.select(".wohnung-detail-item"):
+            cells = item.find_all("div", recursive=False)
+            if len(cells) >= 2:
+                label = cells[0].get_text(strip=True)
+                value = cells[1].get_text(strip=True)
+                details[label] = value
+        return details
+
+    @staticmethod
+    def _parse_euro(value: str) -> float:
+        cleaned = value.replace(".", "").replace("€", "").replace(",", ".").strip()
+        match = re.search(r"[\d.]+", cleaned)
+        return float(match.group()) if match else 0.0
+
+    @staticmethod
+    def _parse_zahl(value: str | None) -> float | None:
+        if not value:
+            return None
+        match = re.search(r"[\d.,]+", value)
+        return float(match.group().replace(",", ".")) if match else None
