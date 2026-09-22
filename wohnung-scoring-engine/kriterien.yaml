@@ -1,0 +1,85 @@
+# Persönliche Zielwerte von Marc (Stand 2026-09-22)
+mietobergrenze_kalt: 500
+wunschgroesse_m2: 30
+wunschzimmer: 2
+hat_wbs: true
+
+# Stadtteil-Modifier: additiv auf den normalisierten 0-100-Score angewendet.
+# Regel (von Marc vorgegeben): Stadtbezirke 2/3/4 leicht abwerten (-5),
+# Stadtbezirke 5-10 leicht aufwerten (+5), davon 5/6/8 stärker (+8).
+# Einzelne Stadtteile aus sonst aufgewerteten Bezirken werden trotzdem
+# abgewertet (Ausnahmen in Bezirk 6 und 8), wie von Marc explizit genannt.
+stadtteile_modifier:
+  # Stadtbezirk 1 – Mitte (neutral, keine Angabe von Marc)
+  Zentrum: 0
+  Zentrum-Ost: 0
+  Zentrum-Südost: 0
+  Zentrum-Süd: 0
+  Zentrum-West: 0
+  Zentrum-Nordwest: 0
+  Zentrum-Nord: 0
+  # Stadtbezirk 2 – Nordost (leicht abgewertet)
+  Schönefeld-Abtnaundorf: -5
+  Schönefeld-Ost: -5
+  Mockau-Süd: -5
+  Mockau-Nord: -5
+  Thekla: -5
+  Plaußig-Portitz: -5
+  # Stadtbezirk 3 – Ost (leicht abgewertet)
+  Neustadt-Neuschönefeld: -5
+  Volkmarsdorf: -5
+  Anger-Crottendorf: -5
+  Sellerhausen-Stünz: -5
+  Paunsdorf: -5
+  Heiterblick: -5
+  Mölkau: -5
+  Engelsdorf: -5
+  Baalsdorf: -5
+  Althen-Kleinpösna: -5
+  # Stadtbezirk 4 – Südost (leicht abgewertet)
+  Reudnitz-Thonberg: -5
+  Stötteritz: -5
+  Probstheida: -5
+  Meusdorf: -5
+  Liebertwolkwitz: -5
+  Holzhausen: -5
+  # Stadtbezirk 5 – Süd (stärker aufgewertet)
+  Südvorstadt: 8
+  Connewitz: 8
+  Marienbrunn: 8
+  Lößnig: 8
+  Dölitz-Dösen: 8
+  # Stadtbezirk 6 – Südwest (stärker aufgewertet, 2 Ausnahmen)
+  Schleußig: 8
+  Plagwitz: 8
+  Kleinzschocher: 8
+  Großzschocher: 8
+  Knautkleeberg-Knauthain: -5
+  Hartmannsdorf-Knautnaundorf: -5
+  # Stadtbezirk 7 – West (normal aufgewertet)
+  Schönau: 5
+  Grünau-Ost: 5
+  Grünau-Mitte: 5
+  Grünau-Siedlung: 5
+  Lausen-Grünau: 5
+  Grünau-Nord: 5
+  Miltitz: 5
+  # Stadtbezirk 8 – Alt-West (stärker aufgewertet, 1 Ausnahme)
+  Lindenau: 8
+  Altlindenau: 8
+  Neulindenau: 8
+  Leutzsch: 8
+  Böhlitz-Ehrenberg: 8
+  Burghausen-Rückmarsdorf: -5
+  # Stadtbezirk 9 – Nordwest (normal aufgewertet)
+  Möckern: 5
+  Wahren: 5
+  Lützschena-Stahmeln: 5
+  Lindenthal: 5
+  # Stadtbezirk 10 – Nord (normal aufgewertet)
+  Gohlis-Süd: 5
+  Gohlis-Mitte: 5
+  Gohlis-Nord: 5
+  Eutritzsch: 5
+  Seehausen: 5
+  Wiederitzsch: 5

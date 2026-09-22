@@ -1,0 +1,92 @@
+[
+  {
+    "name": "top_match_connewitz",
+    "listing": {
+      "kaltmiete": 480.0,
+      "groesse_m2": 35,
+      "zimmer": 2,
+      "ausstattung": ["Balkon", "Aufzug"],
+      "vermietertyp": "genossenschaft",
+      "genossenschaftsanteil_eur": 900,
+      "nebenkosten": 90,
+      "wbs_pflicht": true,
+      "stadtteil": "Connewitz",
+      "gefunden_am": "2026-09-21"
+    }
+  },
+  {
+    "name": "niedrig_match_paunsdorf",
+    "listing": {
+      "kaltmiete": 490.0,
+      "groesse_m2": 25,
+      "zimmer": 1,
+      "ausstattung": [],
+      "vermietertyp": "gesellschaft",
+      "genossenschaftsanteil_eur": null,
+      "nebenkosten": 220,
+      "wbs_pflicht": false,
+      "stadtteil": "Paunsdorf",
+      "gefunden_am": "2026-08-01"
+    }
+  },
+  {
+    "name": "ausnahme_knautkleeberg",
+    "listing": {
+      "kaltmiete": 420.0,
+      "groesse_m2": 32,
+      "zimmer": 2,
+      "ausstattung": ["Balkon"],
+      "vermietertyp": "genossenschaft",
+      "genossenschaftsanteil_eur": 1200,
+      "nebenkosten": 110,
+      "wbs_pflicht": false,
+      "stadtteil": "Knautkleeberg-Knauthain",
+      "gefunden_am": "2026-09-20"
+    }
+  },
+  {
+    "name": "nachbar_schleussig",
+    "listing": {
+      "kaltmiete": 420.0,
+      "groesse_m2": 32,
+      "zimmer": 2,
+      "ausstattung": ["Balkon"],
+      "vermietertyp": "genossenschaft",
+      "genossenschaftsanteil_eur": 1200,
+      "nebenkosten": 110,
+      "wbs_pflicht": false,
+      "stadtteil": "Schleußig",
+      "gefunden_am": "2026-09-20"
+    }
+  },
+  {
+    "name": "mit_wbs_pflicht",
+    "listing": {
+      "kaltmiete": 350.0,
+      "groesse_m2": 30,
+      "zimmer": 2,
+      "ausstattung": ["Keller"],
+      "vermietertyp": "gesellschaft",
+      "genossenschaftsanteil_eur": null,
+      "nebenkosten": 130,
+      "wbs_pflicht": true,
+      "stadtteil": "Gohlis-Nord",
+      "gefunden_am": "2026-09-19"
+    }
+  },
+  {
+    "name": "ueber_mietobergrenze_ausschluss",
+    "listing": {
+      "kaltmiete": 550.0,
+      "groesse_m2": 60,
+      "zimmer": 3,
+      "ausstattung": ["Balkon", "Aufzug", "Keller"],
+      "vermietertyp": "privat",
+      "genossenschaftsanteil_eur": null,
+      "nebenkosten": 80,
+      "wbs_pflicht": false,
+      "stadtteil": "Südvorstadt",
+      "gefunden_am": "2026-09-22"
+    }
+  }
+]

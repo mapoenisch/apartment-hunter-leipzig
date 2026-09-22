@@ -1,0 +1,39 @@
+# Gewichte sind Claude-Vorschläge (dokumentierte Begründung in README.md),
+# über diese Datei jederzeit anpassbar, ohne scoring_engine.py zu ändern.
+max_points:
+  groesse_zimmer: 20
+  ausstattung: 10
+  genossenschaftsanteil: 10
+  privater_vermieter_bonus: 5
+  wbs_bonus: 8
+  inserat_frische: 15
+  nebenkosten: 12
+
+ausstattung_keywords:
+  Balkon: 4
+  Aufzug: 3
+  Keller: 3
+
+genossenschaftsanteil_schwellen:
+  - {bis_eur: 1000, punkte: 10}
+  - {bis_eur: 2000, punkte: 7}
+  - {bis_eur: 3500, punkte: 4}
+  - {bis_eur: null, punkte: 1}
+
+nebenkosten_schwellen:
+  - {bis_eur: 100, punkte: 12}
+  - {bis_eur: 150, punkte: 8}
+  - {bis_eur: 200, punkte: 4}
+  - {bis_eur: null, punkte: 0}
+
+inserat_frische_schwellen:
+  - {bis_tage: 1, punkte: 15}
+  - {bis_tage: 3, punkte: 10}
+  - {bis_tage: 7, punkte: 5}
+  - {bis_tage: null, punkte: 0}
+
+tiers:
+  - {ab_score: 80, name: "Top-Match"}
+  - {ab_score: 60, name: "Gut"}
+  - {ab_score: 40, name: "Mittel"}
+  - {ab_score: 0, name: "Niedrig"}
