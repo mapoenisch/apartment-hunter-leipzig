@@ -1,6 +1,16 @@
 from datetime import date, datetime
 
 
+def _naehe_score(ist: float, wunsch: float, max_punkte: float) -> float:
+    """Symmetrischer Näherungs-Score: volle Punktzahl exakt am Wunschwert,
+    linear abfallend in BEIDE Richtungen (zu klein UND zu groß werden
+    gleichermaßen abgewertet), geklemmt auf [0, max_punkte]."""
+    if not wunsch:
+        return 0.0
+    naehe = max(0.0, 1 - abs(ist - wunsch) / wunsch)
+    return max(0.0, min(max_punkte, max_punkte * naehe))
+
+
 def _score_groesse_zimmer(listing: dict, kriterien: dict, config: dict) -> float:
     wunschgroesse = kriterien["wunschgroesse_m2"]
     wunschzimmer = kriterien["wunschzimmer"]
@@ -9,8 +19,8 @@ def _score_groesse_zimmer(listing: dict, kriterien: dict, config: dict) -> float
     zimmer = listing.get("zimmer") or 0
 
     max_per_dimension = config["max_points"]["groesse_zimmer"] / 2
-    groesse_score = min(max_per_dimension, max_per_dimension * (groesse_m2 / wunschgroesse)) if wunschgroesse else 0.0
-    zimmer_score = min(max_per_dimension, max_per_dimension * (zimmer / wunschzimmer)) if wunschzimmer else 0.0
+    groesse_score = _naehe_score(groesse_m2, wunschgroesse, max_per_dimension)
+    zimmer_score = _naehe_score(zimmer, wunschzimmer, max_per_dimension)
     return groesse_score + zimmer_score
 
 

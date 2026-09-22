@@ -25,7 +25,6 @@ der neuen Treffer und etwaiger Fehler pro Quelle.
 
 ```bash
 python -m pytest
-cd wohnung-scoring-engine && python -m pytest
 ```
 
 ## Aktueller Stand (Plan 1 von 3 – MVP)

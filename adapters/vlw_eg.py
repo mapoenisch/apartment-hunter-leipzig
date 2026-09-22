@@ -1,6 +1,6 @@
 import re
 import time
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -23,14 +23,18 @@ class VlwEgAdapter(SourceAdapter):
         listings = []
         for item in overview:
             time.sleep(RATE_LIMIT_SECONDS)
-            detail_response = requests.get(item["link"], headers={"User-Agent": USER_AGENT}, timeout=15)
-            detail_response.raise_for_status()
-            listing = self._parse_detail_page(
-                detail_response.text,
-                external_id=item["external_id"],
-                stadtteil=item["stadtteil"],
-                link=item["link"],
-            )
+            try:
+                detail_response = requests.get(item["link"], headers={"User-Agent": USER_AGENT}, timeout=15)
+                detail_response.raise_for_status()
+                listing = self._parse_detail_page(
+                    detail_response.text,
+                    external_id=item["external_id"],
+                    stadtteil=item["stadtteil"],
+                    link=item["link"],
+                )
+            except Exception as exc:
+                print(f"VLW eG: Inserat {item['external_id']} übersprungen: {exc}")
+                continue
             listings.append(listing)
         return listings
 
@@ -42,11 +46,15 @@ class VlwEgAdapter(SourceAdapter):
             if art != "WOHNEN":
                 continue
             link_tag = article.select_one("a[href]")
+            href = link_tag["href"] if link_tag else None
+            if not href:
+                print(f"VLW eG: Inserat {article.get('data-id')} übersprungen: kein Link gefunden")
+                continue
             overview.append(
                 {
                     "external_id": unquote(article["data-id"]),
                     "stadtteil": article.get("data-stadtteil", "").strip(),
-                    "link": link_tag["href"] if link_tag else "",
+                    "link": urljoin(SEARCH_URL, href),
                     "art": art,
                 }
             )
@@ -63,7 +71,9 @@ class VlwEgAdapter(SourceAdapter):
 
         details = self._parse_detail_items(soup)
 
-        kaltmiete = self._parse_euro(details.get("Kaltmiete", "0"))
+        if "Kaltmiete" not in details:
+            raise ValueError(f"Kaltmiete fehlt im Inserat {external_id}")
+        kaltmiete = self._parse_euro(details["Kaltmiete"])
         nebenkosten = self._parse_euro(details["Nebenkosten"]) if "Nebenkosten" in details else None
         warmmiete = self._parse_euro(details["Gesamtmiete"]) if "Gesamtmiete" in details else None
         genossenschaftsanteil = (
@@ -109,7 +119,9 @@ class VlwEgAdapter(SourceAdapter):
     def _parse_euro(value: str) -> float:
         cleaned = value.replace(".", "").replace("€", "").replace(",", ".").strip()
         match = re.search(r"[\d.]+", cleaned)
-        return float(match.group()) if match else 0.0
+        if not match:
+            raise ValueError(f"Konnte Euro-Betrag nicht aus '{value}' parsen")
+        return float(match.group())
 
     @staticmethod
     def _parse_zahl(value: str | None) -> float | None:

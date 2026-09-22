@@ -22,6 +22,55 @@ class KaputterAdapter:
         raise ConnectionError("Portal nicht erreichbar")
 
 
+class TeurerAdapter:
+    """Liefert dasselbe Listing mit einer Kaltmiete über der Obergrenze (500)."""
+
+    def fetch_listings(self):
+        return [
+            Listing(
+                source="fake", external_id="1", title="Teure Wohnung",
+                address="Teststr. 1", stadtteil="Connewitz", kaltmiete=650.0,
+                link="https://example.com/1", vermietertyp="genossenschaft",
+                groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
+            )
+        ]
+
+
+class GuenstigerAdapter:
+    """Liefert dasselbe Listing (gleiche external_id) mit gesenkter Kaltmiete."""
+
+    def fetch_listings(self):
+        return [
+            Listing(
+                source="fake", external_id="1", title="Teure Wohnung",
+                address="Teststr. 1", stadtteil="Connewitz", kaltmiete=400.0,
+                link="https://example.com/1", vermietertyp="genossenschaft",
+                groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
+            )
+        ]
+
+
+class TeilweiseKaputterAdapter:
+    """Liefert ein gutes Listing und ein zweites, dessen Speichern (upsert_listing)
+    fehlschlägt (external_id=None verletzt die NOT-NULL-Spalte in der DB)."""
+
+    def fetch_listings(self):
+        return [
+            Listing(
+                source="fake", external_id="ok-1", title="Gute Wohnung",
+                address="Teststr. 1", stadtteil="Connewitz", kaltmiete=400.0,
+                link="https://example.com/1", vermietertyp="genossenschaft",
+                groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
+            ),
+            Listing(
+                source="fake", external_id=None, title="Kaputte Wohnung",
+                address="Teststr. 2", stadtteil="Connewitz", kaltmiete=400.0,
+                link="https://example.com/2", vermietertyp="genossenschaft",
+                groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
+            ),
+        ]
+
+
 def test_run_verarbeitet_neue_listings_und_baut_dashboard(tmp_path):
     db_path = tmp_path / "test.db"
     dashboard_path = tmp_path / "index.html"
@@ -89,3 +138,72 @@ def test_run_ueberschreibt_manuell_gesetzten_status_nicht(tmp_path):
         ).fetchone()
 
     assert row["status"] == "beworben"
+
+
+def test_run_aussortierte_listing_wird_bei_preissenkung_neu_bewertet(tmp_path):
+    """Regression für Fix 2: Ein Listing, das in Lauf 1 wegen Überschreitung
+    der Mietobergrenze aussortiert wurde, muss re-gescort werden, sobald die
+    Quelle einen niedrigeren Preis unter der Obergrenze meldet - es darf nicht
+    dauerhaft in status='aussortiert' hängen bleiben."""
+    db_path = tmp_path / "test.db"
+    dashboard_path = tmp_path / "index.html"
+
+    ergebnis_1 = run(
+        adapters=[("fake", TeurerAdapter())],
+        db_path=db_path,
+        dashboard_output=dashboard_path,
+    )
+    assert ergebnis_1["neue_treffer"] == 1
+
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT status, score FROM listings WHERE source = ? AND external_id = ?",
+            ("fake", "1"),
+        ).fetchone()
+    assert row["status"] == "aussortiert"
+    assert row["score"] == 0.0
+
+    # Zweiter Lauf: dieselbe Quelle liefert dasselbe Listing jetzt mit
+    # gesenktem Preis (unter der Obergrenze).
+    ergebnis_2 = run(
+        adapters=[("fake", GuenstigerAdapter())],
+        db_path=db_path,
+        dashboard_output=dashboard_path,
+    )
+    assert ergebnis_2["fehler"] == []
+
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT status, score, kaltmiete FROM listings WHERE source = ? AND external_id = ?",
+            ("fake", "1"),
+        ).fetchone()
+
+    assert row["kaltmiete"] == 400.0
+    assert row["status"] != "aussortiert"
+    assert row["score"] is not None
+    assert row["score"] > 0.0
+
+
+def test_run_isoliert_fehler_beim_speichern_einzelner_listings(tmp_path):
+    """Regression für Fix 3b: Ein Listing, das beim Speichern einen DB-Fehler
+    auslöst (hier: NOT-NULL-Verletzung durch external_id=None), darf weder den
+    gesamten Lauf abbrechen noch den commit der zuvor erfolgreich gespeicherten
+    Listings verhindern."""
+    db_path = tmp_path / "test.db"
+    dashboard_path = tmp_path / "index.html"
+
+    ergebnis = run(
+        adapters=[("fake", TeilweiseKaputterAdapter())],
+        db_path=db_path,
+        dashboard_output=dashboard_path,
+    )
+
+    assert ergebnis["neue_treffer"] == 1
+    assert len(ergebnis["fehler"]) == 1
+    assert "fake" in ergebnis["fehler"][0]
+
+    with get_connection(db_path) as conn:
+        rows = conn.execute("SELECT external_id FROM listings").fetchall()
+
+    assert len(rows) == 1
+    assert rows[0]["external_id"] == "ok-1"

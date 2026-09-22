@@ -8,6 +8,17 @@
   0-100 normalisiert (raw_sum / max_raw * 100). Der Stadtteil-Modifier (-5 bis +8) wird
   danach additiv angewendet und auf [0, 100] geklemmt. So bleibt der Stadtteil-Einfluss
   klein und "nicht zu extrem", wie von Marc gefordert.
+- **Größe/Zimmerzahl – Nähe zum Wunschwert (nicht "je größer desto besser"):** Die
+  Dimension `groesse_zimmer` bewertet die Nähe von Wohnfläche und Zimmerzahl zum
+  jeweiligen Wunschwert symmetrisch in beide Richtungen:
+  `max_punkte * max(0, 1 - abs(ist - wunsch) / wunsch)`, geklemmt auf
+  `[0, max_punkte]`. Volle Punktzahl gibt es nur exakt am Wunschwert; sowohl
+  deutlich kleinere als auch deutlich größere Wohnungen werden abgewertet.
+  Ursprünglich gab die Formel jeder Wohnung ab Wunschgröße die volle Punktzahl
+  (`min(max, max * ist/wunsch)`), wodurch eine 120m²/5-Zimmer-Wohnung denselben
+  Score erhielt wie eine exakt passende – das widersprach der Spezifikation
+  ("Nähe zum Wunschwert", Design-Dokument §4.4) und wurde in der finalen
+  Review-Fix-Runde korrigiert.
 - **Gewichte (max_points in scoring_config.yaml):** Claude-Vorschlag, da Marc nur die
   Stadtteil-Regel und die Auswahl der Faktoren selbst vorgegeben hat. Größe/Zimmerzahl
   wiegt am schwersten (20 Punkte), da es das einzige explizit genannte Kernkriterium

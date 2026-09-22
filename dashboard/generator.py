@@ -29,10 +29,10 @@ def _row_to_html(row: dict) -> str:
     kaltmiete = row.get("kaltmiete")
 
     # HTML-escape all string fields to prevent XSS
-    title = html.escape(row.get("title", ""))
-    stadtteil = html.escape(row.get("stadtteil", ""))
-    source = html.escape(row.get("source", ""))
-    status = html.escape(row.get("status", ""))
+    title = html.escape(row.get("title") or "")
+    stadtteil = html.escape(row.get("stadtteil") or "")
+    source = html.escape(row.get("source") or "")
+    status = html.escape(row.get("status") or "")
     tier = html.escape(str(tier))
 
     # Validate and escape the link URL
@@ -41,9 +41,10 @@ def _row_to_html(row: dict) -> str:
 
     kaltmiete_str = f"{kaltmiete:.0f} €" if kaltmiete is not None else "-"
     groesse_str = f"{groesse:.0f} m²" if groesse is not None else "-"
+    score_str = html.escape(str(score)) if score is not None else "-"
 
     return f"""<tr>
-  <td>{score if score is not None else '-'}</td>
+  <td>{score_str}</td>
   <td>{tier}</td>
   <td>{title}</td>
   <td>{stadtteil}</td>
