@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from scoring_engine import score_listing
+from scoring_engine import _score_groesse_zimmer, score_listing
 
 BASE = Path(__file__).parent
 
@@ -83,3 +83,20 @@ def test_wbs_bonus_erhoeht_score():
     ohne_wbs_score, _, _ = score_listing(ohne_wbs, kriterien, config, heute=date(2026, 9, 22))
 
     assert mit_wbs_score > ohne_wbs_score
+
+
+def test_deutlich_zu_grosse_wohnung_scort_niedriger_als_exakter_treffer():
+    """Regression für Fix 4: Die Größe/Zimmer-Dimension muss die Nähe zum
+    Wunschwert belohnen, nicht 'je größer desto besser'. Eine 120m²/5-Zimmer-
+    Wohnung darf bei wunschgroesse=30/wunschzimmer=2 nicht denselben oder einen
+    höheren groesse_zimmer-Score erreichen wie eine Wohnung, die exakt trifft."""
+    kriterien, config, _ = _laden()
+
+    exakter_treffer = {"groesse_m2": 30, "zimmer": 2}
+    viel_zu_gross = {"groesse_m2": 120, "zimmer": 5}
+
+    score_exakt = _score_groesse_zimmer(exakter_treffer, kriterien, config)
+    score_zu_gross = _score_groesse_zimmer(viel_zu_gross, kriterien, config)
+
+    assert score_zu_gross < score_exakt
+    assert score_exakt == config["max_points"]["groesse_zimmer"]

@@ -94,3 +94,13 @@ def get_active_listings(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute(
         "SELECT * FROM listings WHERE status != 'aussortiert' ORDER BY score DESC"
     ).fetchall()
+
+
+def get_all_listings(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Liefert alle Listings ohne Status-Filter, inkl. 'aussortiert'.
+
+    Wird beim Re-Scoring benötigt, damit ausgeschlossene Listings (z.B. wegen
+    zu hoher Kaltmiete) bei einer späteren Preissenkung wieder berücksichtigt
+    werden können, statt dauerhaft ausgeschlossen zu bleiben.
+    """
+    return conn.execute("SELECT * FROM listings ORDER BY score DESC").fetchall()

@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from models import Listing
-from storage.db import get_connection, upsert_listing, get_active_listings
+from storage.db import get_connection, upsert_listing, get_active_listings, get_all_listings
 
 
 def _sample_listing(external_id="1", kaltmiete=400.0):
@@ -79,3 +79,20 @@ def test_get_active_listings_filtert_aussortierte(tmp_path):
 
     assert len(aktive) == 1
     assert aktive[0]["external_id"] == "1"
+
+
+def test_get_all_listings_liefert_auch_aussortierte(tmp_path):
+    """get_all_listings() muss ALLE Listings liefern, inkl. status='aussortiert'
+    (im Gegensatz zu get_active_listings), damit ein Re-Scoring aussortierte
+    Listings bei einer Preissenkung wieder berücksichtigen kann."""
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        upsert_listing(conn, _sample_listing(external_id="1"))
+        upsert_listing(conn, _sample_listing(external_id="2"))
+        conn.execute("UPDATE listings SET status = 'aussortiert' WHERE external_id = '2'")
+
+    with get_connection(db_path) as conn:
+        alle = get_all_listings(conn)
+
+    assert len(alle) == 2
+    assert {row["external_id"] for row in alle} == {"1", "2"}

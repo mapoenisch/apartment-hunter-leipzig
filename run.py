@@ -7,7 +7,7 @@ import yaml
 
 from adapters.vlw_eg import VlwEgAdapter
 from dashboard.generator import build_dashboard
-from storage.db import get_active_listings, get_connection, upsert_listing
+from storage.db import get_active_listings, get_all_listings, get_connection, upsert_listing
 
 PROJEKT_ROOT = Path(__file__).resolve().parent
 SCORING_DIR = PROJEKT_ROOT / "wohnung-scoring-engine"
@@ -45,16 +45,33 @@ def run(
                 continue
 
             for listing in listings:
-                listing.gefunden_am = listing.gefunden_am or datetime.now()
-                if upsert_listing(conn, listing):
-                    neue_treffer += 1
+                try:
+                    listing.gefunden_am = listing.gefunden_am or datetime.now()
+                    if upsert_listing(conn, listing):
+                        neue_treffer += 1
+                except Exception as exc:
+                    fehler.append(f"Speichern von Listing {listing.external_id} ({listing.source}): {exc}")
+                    continue
 
-        for row in get_active_listings(conn):
+        # Re-Scoring läuft über ALLE Listings (nicht nur die aktiven), damit ein
+        # zuvor wegen zu hoher Miete aussortiertes Listing bei einer späteren
+        # Preissenkung wieder berücksichtigt wird, statt dauerhaft ausgeschlossen
+        # zu bleiben.
+        for row in get_all_listings(conn):
             try:
                 row_dict = dict(row)
                 row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
                 score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
-                neuer_status = status if status == "aussortiert" else row_dict["status"]
+                # Ein Hard-Gate-Ausschluss gewinnt immer. Greift das Gate nicht
+                # mehr, wird ein zuvor "aussortiert"-es Listing auf "neu"
+                # zurückgesetzt (es hat der Nutzer nie aktiv einen Status dafür
+                # vergeben); ein Listing mit einem echten, vom Nutzer gesetzten
+                # Status behält diesen, sofern es weiterhin nicht ausgeschlossen ist.
+                neuer_status = (
+                    "aussortiert"
+                    if status == "aussortiert"
+                    else ("neu" if row_dict["status"] == "aussortiert" else row_dict["status"])
+                )
                 conn.execute(
                     "UPDATE listings SET score = ?, score_details = ?, status = ? WHERE id = ?",
                     (score, json.dumps(details), neuer_status, row["id"]),
@@ -63,12 +80,7 @@ def run(
                 fehler.append(f"Scoring für Listing {row['id']} ({row['title']}): {exc}")
                 continue
 
-        alle_zeilen = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT * FROM listings WHERE status != 'aussortiert' ORDER BY score DESC"
-            ).fetchall()
-        ]
+        alle_zeilen = [dict(r) for r in get_active_listings(conn)]
 
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
