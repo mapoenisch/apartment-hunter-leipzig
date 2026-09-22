@@ -95,7 +95,7 @@ def run(
         print("\nTop-Treffer:")
         for row in alle_zeilen[:5]:
             score_anzeige = f"{row['score']:.0f}" if row["score"] is not None else "-"
-            print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {row['kaltmiete']:.0f} €)")
+            print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {row['warmmiete']:.0f} € warm)")
 
     return {"neue_treffer": neue_treffer, "fehler": fehler, "dashboard_path": dashboard_path}
 

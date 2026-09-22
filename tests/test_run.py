@@ -11,6 +11,7 @@ class FakeAdapter:
             Listing(
                 source="fake", external_id="1", title="Test-Wohnung",
                 address="Teststr. 1", stadtteil="Connewitz", kaltmiete=400.0,
+                warmmiete=550.0,
                 link="https://example.com/1", vermietertyp="genossenschaft",
                 groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
             )
@@ -23,13 +24,14 @@ class KaputterAdapter:
 
 
 class TeurerAdapter:
-    """Liefert dasselbe Listing mit einer Kaltmiete über der Obergrenze (500)."""
+    """Liefert dasselbe Listing mit einer Warmmiete über der Obergrenze (650)."""
 
     def fetch_listings(self):
         return [
             Listing(
                 source="fake", external_id="1", title="Teure Wohnung",
                 address="Teststr. 1", stadtteil="Connewitz", kaltmiete=650.0,
+                warmmiete=800.0,
                 link="https://example.com/1", vermietertyp="genossenschaft",
                 groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
             )
@@ -37,13 +39,14 @@ class TeurerAdapter:
 
 
 class GuenstigerAdapter:
-    """Liefert dasselbe Listing (gleiche external_id) mit gesenkter Kaltmiete."""
+    """Liefert dasselbe Listing (gleiche external_id) mit gesenkter Warmmiete."""
 
     def fetch_listings(self):
         return [
             Listing(
                 source="fake", external_id="1", title="Teure Wohnung",
                 address="Teststr. 1", stadtteil="Connewitz", kaltmiete=400.0,
+                warmmiete=550.0,
                 link="https://example.com/1", vermietertyp="genossenschaft",
                 groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
             )
@@ -59,12 +62,14 @@ class TeilweiseKaputterAdapter:
             Listing(
                 source="fake", external_id="ok-1", title="Gute Wohnung",
                 address="Teststr. 1", stadtteil="Connewitz", kaltmiete=400.0,
+                warmmiete=550.0,
                 link="https://example.com/1", vermietertyp="genossenschaft",
                 groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
             ),
             Listing(
                 source="fake", external_id=None, title="Kaputte Wohnung",
                 address="Teststr. 2", stadtteil="Connewitz", kaltmiete=400.0,
+                warmmiete=550.0,
                 link="https://example.com/2", vermietertyp="genossenschaft",
                 groesse_m2=35, zimmer=2, gefunden_am=datetime(2026, 9, 22, 9, 0, 0),
             ),
@@ -174,11 +179,11 @@ def test_run_aussortierte_listing_wird_bei_preissenkung_neu_bewertet(tmp_path):
 
     with get_connection(db_path) as conn:
         row = conn.execute(
-            "SELECT status, score, kaltmiete FROM listings WHERE source = ? AND external_id = ?",
+            "SELECT status, score, warmmiete FROM listings WHERE source = ? AND external_id = ?",
             ("fake", "1"),
         ).fetchone()
 
-    assert row["kaltmiete"] == 400.0
+    assert row["warmmiete"] == 550.0
     assert row["status"] != "aussortiert"
     assert row["score"] is not None
     assert row["score"] > 0.0

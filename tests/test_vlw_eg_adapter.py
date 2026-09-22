@@ -58,6 +58,22 @@ def test_parse_detail_page_wirft_bei_fehlender_kaltmiete():
         )
 
 
+def test_parse_detail_page_wirft_bei_fehlender_warmmiete():
+    """Regression: Fehlt das Gesamtmiete-Feld (Warmmiete) auf der Detailseite,
+    darf NICHT stillschweigend None verwendet werden - Warmmiete ist seit
+    2026-09-22 das harte Ausschlusskriterium (Mietobergrenze), ein fehlender
+    Wert würde den Hard-Gate-Vergleich mit einem TypeError statt einer
+    kontrollierten Fehlermeldung crashen lassen."""
+    html = (FIXTURES / "vlw_detail_sample_ohne_warmmiete.html").read_text(encoding="utf-8")
+    adapter = VlwEgAdapter()
+
+    with pytest.raises(ValueError):
+        adapter._parse_detail_page(
+            html, external_id="1/212/3/10", stadtteil="Möckern",
+            link="https://vlw-eg.de/ueber-uns/wohnungsangebote/wohnung?id=1/212/3/10",
+        )
+
+
 def test_parse_euro_wirft_bei_nicht_parsbarem_wert():
     """Regression für Fix 1: _parse_euro darf bei nicht-parsbarem Text nicht
     still 0.0 zurückgeben, sondern muss einen ValueError werfen."""

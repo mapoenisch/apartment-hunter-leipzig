@@ -26,7 +26,7 @@ def _row_to_html(row: dict) -> str:
     tier = score_details.get("tier", "-")
     score = row.get("score")
     groesse = row.get("groesse_m2")
-    kaltmiete = row.get("kaltmiete")
+    warmmiete = row.get("warmmiete")
 
     # HTML-escape all string fields to prevent XSS
     title = html.escape(row.get("title") or "")
@@ -39,7 +39,7 @@ def _row_to_html(row: dict) -> str:
     link = _validate_url(row.get("link"))
     link_escaped = html.escape(link)
 
-    kaltmiete_str = f"{kaltmiete:.0f} €" if kaltmiete is not None else "-"
+    warmmiete_str = f"{warmmiete:.0f} €" if warmmiete is not None else "-"
     groesse_str = f"{groesse:.0f} m²" if groesse is not None else "-"
     score_str = html.escape(str(score)) if score is not None else "-"
 
@@ -48,7 +48,7 @@ def _row_to_html(row: dict) -> str:
   <td>{tier}</td>
   <td>{title}</td>
   <td>{stadtteil}</td>
-  <td>{kaltmiete_str}</td>
+  <td>{warmmiete_str}</td>
   <td>{groesse_str}</td>
   <td>{source}</td>
   <td>{status}</td>
