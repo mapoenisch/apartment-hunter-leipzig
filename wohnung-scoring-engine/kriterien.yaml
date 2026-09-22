@@ -1,5 +1,6 @@
-# Persönliche Zielwerte von Marc (Stand 2026-09-22)
-mietobergrenze_kalt: 500
+# Persönliche Zielwerte von Marc (Stand 2026-09-22, Warmmiete-Grenze am
+# 2026-09-22 nachträglich von Kaltmiete auf Warmmiete umgestellt)
+mietobergrenze_warm: 650
 wunschgroesse_m2: 30
 wunschzimmer: 2
 hat_wbs: true

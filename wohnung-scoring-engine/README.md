@@ -2,8 +2,14 @@
 
 ## Entscheidungen
 
-- **Hard Gate:** Nur die Kaltmiete-Obergrenze (500 €) schließt sofort aus. Alle anderen
+- **Hard Gate:** Nur die Warmmiete-Obergrenze (650 €) schließt sofort aus. Alle anderen
   Kriterien fließen gewichtet ins Scoring ein (von Marc am 2026-09-22 explizit so festgelegt).
+  Ursprünglich war die Kaltmiete-Obergrenze (500 €) das Kriterium; Marc hat das am
+  2026-09-22 nachträglich auf Warmmiete umgestellt, da die Spec sich in diesem Punkt
+  widersprach (§2 nannte nur "die Mietobergrenze", §4.4 erwähnte "Kaltmiete/Warmmiete").
+  Die VLW-eG-Adapter-Detailseite liefert seitdem verpflichtend auch die Gesamtmiete
+  (Warmmiete) – fehlt sie, wird das Inserat übersprungen statt mit einem falschen
+  Wert bewertet zu werden (analog zum Kaltmiete-Fix aus der finalen Review-Runde).
 - **Formel:** Alle Dimensionen außer dem Stadtteil-Modifier werden auf eine Skala von
   0-100 normalisiert (raw_sum / max_raw * 100). Der Stadtteil-Modifier (-5 bis +8) wird
   danach additiv angewendet und auf [0, 100] geklemmt. So bleibt der Stadtteil-Einfluss

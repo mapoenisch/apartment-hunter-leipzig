@@ -6,7 +6,7 @@ def test_build_dashboard_schreibt_datei_mit_zeilen(tmp_path):
         {
             "score": 85.5, "score_details": '{"tier": "Top-Match"}',
             "title": "Schöne 2-Raumwohnung", "stadtteil": "Connewitz",
-            "kaltmiete": 480.0, "groesse_m2": 35.0, "source": "vlw_eg",
+            "warmmiete": 480.0, "groesse_m2": 35.0, "source": "vlw_eg",
             "status": "neu", "link": "https://vlw-eg.de/x",
         }
     ]
@@ -34,7 +34,7 @@ def test_xss_title_mit_script_tag_wird_escaped(tmp_path):
         {
             "score": 50.0, "score_details": '{}',
             "title": "Wohnung <script>alert('xss')</script>",
-            "stadtteil": "Test", "kaltmiete": 500.0, "groesse_m2": 40.0,
+            "stadtteil": "Test", "warmmiete": 500.0, "groesse_m2": 40.0,
             "source": "test", "status": "neu", "link": "https://example.com",
         }
     ]
@@ -54,7 +54,7 @@ def test_xss_ampersand_wird_escaped(tmp_path):
         {
             "score": 50.0, "score_details": '{}',
             "title": "Wohnung & Nebenkosten", "stadtteil": "Test & Center",
-            "kaltmiete": 500.0, "groesse_m2": 40.0,
+            "warmmiete": 500.0, "groesse_m2": 40.0,
             "source": "test", "status": "neu", "link": "https://example.com",
         }
     ]
@@ -72,7 +72,7 @@ def test_javascript_url_scheme_wird_blockiert(tmp_path):
         {
             "score": 50.0, "score_details": '{}',
             "title": "Fake Listing", "stadtteil": "Test",
-            "kaltmiete": 500.0, "groesse_m2": 40.0,
+            "warmmiete": 500.0, "groesse_m2": 40.0,
             "source": "test", "status": "neu",
             "link": "javascript:alert('xss')",
         }
@@ -93,7 +93,7 @@ def test_malformed_score_details_json_wird_gehandhabt(tmp_path):
         {
             "score": 50.0, "score_details": "not valid json at all",
             "title": "Valid Title", "stadtteil": "Test",
-            "kaltmiete": 500.0, "groesse_m2": 40.0,
+            "warmmiete": 500.0, "groesse_m2": 40.0,
             "source": "test", "status": "neu", "link": "https://example.com",
         }
     ]
@@ -108,13 +108,13 @@ def test_malformed_score_details_json_wird_gehandhabt(tmp_path):
     assert "Valid Title" in inhalt
 
 
-def test_none_values_fuer_score_groesse_kaltmiete_werden_gehandhabt(tmp_path):
+def test_none_values_fuer_score_groesse_warmmiete_werden_gehandhabt(tmp_path):
     """Ensure None values for numeric fields render as '-' instead of crashing."""
     rows = [
         {
             "score": None, "score_details": '{}',
             "title": "Test Wohnung", "stadtteil": "Test",
-            "kaltmiete": None, "groesse_m2": None,
+            "warmmiete": None, "groesse_m2": None,
             "source": "test", "status": "neu", "link": "https://example.com",
         }
     ]
@@ -135,7 +135,7 @@ def test_rel_noopener_noreferrer_fuer_externe_links(tmp_path):
         {
             "score": 50.0, "score_details": '{}',
             "title": "Listing", "stadtteil": "Test",
-            "kaltmiete": 500.0, "groesse_m2": 40.0,
+            "warmmiete": 500.0, "groesse_m2": 40.0,
             "source": "test", "status": "neu",
             "link": "https://example.com/property",
         }

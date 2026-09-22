@@ -74,8 +74,10 @@ class VlwEgAdapter(SourceAdapter):
         if "Kaltmiete" not in details:
             raise ValueError(f"Kaltmiete fehlt im Inserat {external_id}")
         kaltmiete = self._parse_euro(details["Kaltmiete"])
+        if "Gesamtmiete" not in details:
+            raise ValueError(f"Gesamtmiete (Warmmiete) fehlt im Inserat {external_id}")
+        warmmiete = self._parse_euro(details["Gesamtmiete"])
         nebenkosten = self._parse_euro(details["Nebenkosten"]) if "Nebenkosten" in details else None
-        warmmiete = self._parse_euro(details["Gesamtmiete"]) if "Gesamtmiete" in details else None
         genossenschaftsanteil = (
             self._parse_euro(details["Genossenschaftsanteile"]) if "Genossenschaftsanteile" in details else None
         )

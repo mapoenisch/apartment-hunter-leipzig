@@ -22,7 +22,7 @@ Ergänzt um einen vierten Baustein, der sich während der Klärung als notwendig
 | Technische Umsetzung | Eigenständiges Python-Skript, lokal auf dem Mac. Kein Server, kein dauerhaft laufender Prozess. |
 | Trigger | Manueller CLI-Aufruf (`python run.py`), kein automatischer Scheduler. |
 | Ausgabe/Ansicht | Lokale, statisch generierte HTML-Seite (Dashboard), nach jedem Lauf neu gebaut. Kein Push, keine Benachrichtigung. |
-| Hartes Ausschlusskriterium | Nur die Mietobergrenze. Alles andere fließt gewichtet ins Scoring. |
+| Hartes Ausschlusskriterium | Nur die Warmmiete-Obergrenze (650 €, Stand 2026-09-22 — ursprünglich Kaltmiete/500 €, siehe §4.4). Alles andere fließt gewichtet ins Scoring. |
 | Genossenschaften | Uneingeschränkt einbezogen (inkl. Pflicht-Genossenschaftsanteile). |
 | WBS-Status | Marc besitzt bereits einen gültigen WBS → WBS-pflichtige Wohnungen bekommen einen Score-Bonus (weniger Konkurrenz). |
 | Entfernungsberechnung | Nicht relevant, kein fester Referenzort. |
@@ -83,7 +83,7 @@ wohnung-scoring-engine/
 └── test_listings.json    ← 5–8 Beispiel-Inserate für Pflicht-Testlauf, inkl. 1 Ausschlussfall
 ```
 
-**Hard Gate:** Kaltmiete/Warmmiete über Obergrenze → sofortiger Ausschluss (Status „aussortiert"), kein weiteres Scoring.
+**Hard Gate:** Warmmiete über Obergrenze (650 €) → sofortiger Ausschluss (Status „aussortiert"), kein weiteres Scoring. **Nachtrag 2026-09-22:** Diese Zeile war ursprünglich mehrdeutig ("Kaltmiete/Warmmiete") und widersprach der Entscheidungstabelle in §2, die nur die Kaltmiete (500 €) nannte. Marc hat sich nach Abschluss der MVP-Implementierung explizit für Warmmiete als hartes Kriterium entschieden und die Obergrenze auf 650 € angehoben (Warmmiete schließt Nebenkosten/Heizkosten ein, die bei Kaltmiete-Vergleich sonst unberücksichtigt blieben).
 
 **Weiche Faktoren (Gewichte werden im Implementierungsplan konkretisiert und sind über `scoring_config.yaml` änderbar):**
 

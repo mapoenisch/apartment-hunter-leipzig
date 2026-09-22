@@ -87,8 +87,8 @@ def score_listing(
 ) -> tuple[float, dict, str]:
     heute = heute or date.today()
 
-    if listing["kaltmiete"] > kriterien["mietobergrenze_kalt"]:
-        return 0.0, {"ausschlussgrund": "Kaltmiete über Obergrenze"}, "aussortiert"
+    if listing["warmmiete"] > kriterien["mietobergrenze_warm"]:
+        return 0.0, {"ausschlussgrund": "Warmmiete über Obergrenze"}, "aussortiert"
 
     max_points = config["max_points"]
     breakdown = {
