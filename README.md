@@ -23,8 +23,13 @@ Einmalig nach `pip install -r requirements.txt` nötig – lädt einen headless 
 ## Setup: Kleinanzeigen-Mail-Adapter
 
 1. `cp config/local_kleinanzeigen.yaml.example config/local_kleinanzeigen.yaml`
-2. Trage deine Gmail-Adresse und dein Gmail-App-Passwort ein (siehe Anleitung im Chat-Verlauf: [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)).
+2. Trage deine Gmail-Adresse und dein Gmail-App-Passwort ein: Google-Konto → Sicherheit → 2-Schritt-Verifizierung aktivieren, dann unter [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) ein App-Passwort für "Mail" erzeugen.
 3. **Bekannte Einschränkung:** Der Mail-Parser (`adapters/kleinanzeigen_mail.py`, Funktion `_parse_alert_mail`) basiert auf einer nicht an einer echten Mail verifizierten Struktur. Sobald die erste echte Suchauftrag-Benachrichtigung eintrifft, prüfe den tatsächlichen HTML-Aufbau (z.B. "Nachricht als Quelltext anzeigen" im Mail-Client) und passe die Funktion bei Bedarf an.
+4. **Bekannte Einschränkung:** Kleinanzeigen-Inserate zeigen nur einen einzigen Preis ohne Trennung nach kalt/warm – der Adapter behandelt diesen Preis konservativ als Warmmiete (siehe Kommentar in `adapters/kleinanzeigen_mail.py`), was bei Anzeigen mit reiner Kaltmiete-Angabe zu fälschlich ausgeschlossenen Treffern führen kann.
+
+## Bekannte Einschränkung: Immowelt
+
+Immowelts Detailseiten (`/expose/...`) sind durch einen DataDome-Bot-Schutz gesperrt (HTTP 403, live verifiziert am 2026-09-23 – gleiche Kategorie Sperre wie ImmoScout24). Der Adapter liest deshalb nur Daten aus der Trefferliste: Nebenkosten/Kaution stehen nicht zur Verfügung, und die angezeigte Kaltmiete wird konservativ als Warmmiete-Proxy fürs Hard-Gate verwendet (siehe Kommentar in `adapters/immowelt.py`). Dadurch geht kein echter Treffer verloren, aber Inserate mit hohen Nebenkosten können knapp über der 650€-Grenze liegen und müssen manuell aussortiert werden.
 
 ## Suchlauf starten
 
@@ -41,7 +46,7 @@ der neuen Treffer und etwaiger Fehler pro Quelle.
 python -m pytest
 ```
 
-## Aktueller Stand (Plan 1 von 3 – MVP)
+## Aktueller Stand (Plan 1 + 2 von 3)
 
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)

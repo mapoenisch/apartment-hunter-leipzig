@@ -22,10 +22,12 @@ LEIPZIG_STADTTEILE: list[str] = [
 
 
 def finde_stadtteil(text: str) -> str:
-    """Sucht den ersten bekannten Leipziger Stadtteil, der als Teilstring im
-    übergebenen Text vorkommt (z.B. in einer Adresse oder Objektbeschreibung).
-    Längere Namen zuerst prüfen, damit z.B. 'Zentrum-Ost' vor 'Zentrum'
-    gefunden wird. Gibt "" zurück, wenn kein bekannter Stadtteil gefunden wird."""
+    """Sucht den am besten passenden (längsten, also spezifischsten) bekannten
+    Leipziger Stadtteil, der als Teilstring im übergebenen Text vorkommt
+    (z.B. in einer Adresse oder Objektbeschreibung). Längere Namen zuerst
+    prüfen, damit z.B. 'Zentrum-Ost' vor 'Zentrum' gefunden wird - nicht der
+    erste Treffer in Listenreihenfolge gewinnt, sondern der längste Match.
+    Gibt "" zurück, wenn kein bekannter Stadtteil gefunden wird."""
     for name in sorted(LEIPZIG_STADTTEILE, key=len, reverse=True):
         if name in text:
             return name

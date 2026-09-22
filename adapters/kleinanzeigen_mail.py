@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup
 
 from adapters.base import SourceAdapter
 from models import Listing
+from stadtteile import finde_stadtteil
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "local_kleinanzeigen.yaml"
 ABSENDER_FILTER = "kleinanzeigen.de"
@@ -45,7 +46,12 @@ class KleinanzeigenMailAdapter(SourceAdapter):
         verbindung = imaplib.IMAP4_SSL(konfiguration["imap_host"], konfiguration["imap_port"])
         verbindung.login(konfiguration["email"], konfiguration["app_password"])
         try:
-            verbindung.select("INBOX")
+            # readonly=True + BODY.PEEK[] statt select("INBOX")/fetch(..., "(RFC822)"):
+            # ein normales RFC822-Fetch auf einem read-write geöffneten Postfach
+            # setzt implizit das \Seen-Flag und markiert Marcs echte
+            # Kleinanzeigen-Alert-Mails bei jedem Lauf als gelesen. BODY.PEEK[]
+            # liefert dieselben Rohbytes, ohne das Flag zu setzen.
+            verbindung.select("INBOX", readonly=True)
             status, message_ids = verbindung.search(
                 None, f'(FROM "{ABSENDER_FILTER}" SUBJECT "{BETREFF_FILTER}")'
             )
@@ -54,13 +60,17 @@ class KleinanzeigenMailAdapter(SourceAdapter):
 
             html_bodies = []
             for message_id in message_ids[0].split():
-                status, daten = verbindung.fetch(message_id, "(RFC822)")
-                if status != "OK":
+                try:
+                    status, daten = verbindung.fetch(message_id, "(BODY.PEEK[])")
+                    if status != "OK":
+                        continue
+                    nachricht = email_module.message_from_bytes(daten[0][1])
+                    body = _html_body_extrahieren(nachricht)
+                    if body:
+                        html_bodies.append(body)
+                except Exception as exc:
+                    print(f"Kleinanzeigen-Mail: Nachricht {message_id} übersprungen: {exc}")
                     continue
-                nachricht = email_module.message_from_bytes(daten[0][1])
-                body = _html_body_extrahieren(nachricht)
-                if body:
-                    html_bodies.append(body)
             return html_bodies
         finally:
             verbindung.logout()
@@ -119,6 +129,11 @@ def _external_id_aus_link(link: str) -> str:
     return matches[-1] if matches else link
 
 
+# Kleinanzeigen zeigt nur einen einzigen Preis ohne Trennung nach kalt/warm.
+# Wir behandeln ihn als Warmmiete (konservativere Annahme fürs harte
+# Kriterium) - das kann bei Anzeigen, die tatsächlich nur die Kaltmiete
+# nennen, zu falsch ausgeschlossenen Treffern führen. Keine zuverlässige
+# Unterscheidung ohne die Original-Anzeige zu öffnen.
 def _build_listing(eintrag: dict) -> Listing:
     if not eintrag.get("preis_text"):
         raise ValueError(f"Kein Preis gefunden für {eintrag['link']}")
@@ -130,7 +145,7 @@ def _build_listing(eintrag: dict) -> Listing:
         external_id=_external_id_aus_link(eintrag["link"]),
         title=eintrag["titel"],
         address="",
-        stadtteil="",
+        stadtteil=finde_stadtteil(eintrag["titel"]),
         kaltmiete=warmmiete,
         warmmiete=warmmiete,
         link=link,

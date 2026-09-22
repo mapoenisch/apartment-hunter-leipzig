@@ -21,31 +21,35 @@ class BglAdapter(SourceAdapter):
         response = requests.get(SEARCH_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
         response.raise_for_status()
 
-        links = self._parse_search_page(response.text)
+        items = self._parse_search_page(response.text)
         listings = []
-        for link in links:
+        for item in items:
             time.sleep(RATE_LIMIT_SECONDS)
             try:
-                detail_response = requests.get(link, headers={"User-Agent": USER_AGENT}, timeout=15)
+                detail_response = requests.get(item["link"], headers={"User-Agent": USER_AGENT}, timeout=15)
                 detail_response.raise_for_status()
-                listing = self._parse_detail_page(detail_response.text, link=link)
+                listing = self._parse_detail_page(
+                    detail_response.text, link=item["link"], address=item["address"]
+                )
             except Exception as exc:
-                print(f"BGL: Inserat {link} übersprungen: {exc}")
+                print(f"BGL: Inserat {item['link']} übersprungen: {exc}")
                 continue
             listings.append(listing)
         return listings
 
-    def _parse_search_page(self, html: str) -> list[str]:
+    def _parse_search_page(self, html: str) -> list[dict]:
         soup = BeautifulSoup(html, "html.parser")
-        links = []
+        items = []
         for card in soup.select(".property-card"):
             title_link = card.select_one("h2.card-title a[href]")
             if not title_link:
                 continue
-            links.append(urljoin(BASE_URL, title_link["href"]))
-        return links
+            address_el = card.select_one("p.property-address")
+            address = address_el.get_text(strip=True) if address_el else ""
+            items.append({"link": urljoin(BASE_URL, title_link["href"]), "address": address})
+        return items
 
-    def _parse_detail_page(self, html: str, link: str) -> Listing:
+    def _parse_detail_page(self, html: str, link: str, address: str = "") -> Listing:
         soup = BeautifulSoup(html, "html.parser")
 
         h1 = soup.select_one("h1")
@@ -63,8 +67,19 @@ class BglAdapter(SourceAdapter):
         zimmer = self._parse_zahl(details.get("Zimmer"))
         external_id = details.get("Objektnummer", link)
 
+        # Stadtteil-Erkennung: erst die Adresse aus der Trefferliste probieren
+        # (präzise, aber oft ohne Stadtteil-Wort, z.B. "Rosenweg 44, 04209
+        # Leipzig"). Schlägt das fehl, NICHT die gesamte gerenderte Seite
+        # durchsuchen (Nav/Footer/Querverweise enthalten oft unzusammen-
+        # hängende Stadtteilnamen anderer Objekte) - stattdessen nur
+        # Objektbeschreibung + Lagebeschreibung, die tatsächlich von diesem
+        # Inserat handeln.
+        stadtteil = finde_stadtteil(address) if address else ""
+        if not stadtteil:
+            beschreibung = self._extrahiere_beschreibungstexte(soup)
+            stadtteil = finde_stadtteil(beschreibung)
+
         volltext = soup.get_text(" ", strip=True)
-        stadtteil = finde_stadtteil(volltext)
         volltext_klein = volltext.lower()
         ausstattung = [merkmal for merkmal in AUSSTATTUNGS_KEYWORDS if merkmal.lower() in volltext_klein]
         wbs_pflicht = "wbs" in volltext_klein or "wohnberechtigungsschein" in volltext_klein
@@ -85,6 +100,27 @@ class BglAdapter(SourceAdapter):
             ausstattung=ausstattung,
             wbs_pflicht=wbs_pflicht,
         )
+
+    @staticmethod
+    def _extrahiere_beschreibungstexte(soup: BeautifulSoup) -> str:
+        """Sammelt nur den Text der Abschnitte "Objektbeschreibung" und
+        "Lagebeschreibung" (jeweils alles zwischen der <h3>-Überschrift und
+        der nächsten <h3>), statt die komplette Seite zu durchsuchen. Das
+        verhindert, dass Stadtteilnamen aus Navigation/Footer/anderen
+        Objekt-Querverweisen fälschlich diesem Inserat zugeordnet werden."""
+        ziel_ueberschriften = {"Objektbeschreibung", "Lagebeschreibung"}
+        teile = []
+        for h3 in soup.find_all("h3"):
+            if h3.get_text(strip=True) not in ziel_ueberschriften:
+                continue
+            sibling = h3.next_sibling
+            while sibling is not None and getattr(sibling, "name", None) != "h3":
+                if hasattr(sibling, "get_text"):
+                    teile.append(sibling.get_text(" ", strip=True))
+                elif isinstance(sibling, str):
+                    teile.append(sibling.strip())
+                sibling = sibling.next_sibling
+        return " ".join(teil for teil in teile if teil)
 
     @staticmethod
     def _parse_facts(soup: BeautifulSoup) -> dict:
