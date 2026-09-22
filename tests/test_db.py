@@ -33,6 +33,40 @@ def test_upsert_erkennt_duplikat(tmp_path):
     assert ist_neu is False
 
 
+def test_upsert_aktualisiert_alle_quelldaten(tmp_path):
+    """Prüft, dass UPDATE alle Quelldaten-Felder aktualisiert, nicht nur kaltmiete."""
+    db_path = tmp_path / "test.db"
+    listing_v1 = _sample_listing(external_id="1", kaltmiete=400.0)
+    listing_v1.stadtteil = "Zentrum"
+    listing_v1.vermietertyp = "genossenschaft"
+    listing_v1.link = "https://example.com/old"
+
+    # First insert
+    with get_connection(db_path) as conn:
+        upsert_listing(conn, listing_v1)
+
+    # Create updated version with changed fields
+    listing_v2 = _sample_listing(external_id="1", kaltmiete=450.0)
+    listing_v2.stadtteil = "Südvorstadt"  # changed
+    listing_v2.vermietertyp = "privat"  # changed
+    listing_v2.link = "https://example.com/new"  # changed
+
+    # Second upsert (should update, not insert)
+    with get_connection(db_path) as conn:
+        ist_neu = upsert_listing(conn, listing_v2)
+        # Read the row to verify all fields were updated
+        row = conn.execute(
+            "SELECT * FROM listings WHERE source = ? AND external_id = ?",
+            (listing_v2.source, listing_v2.external_id),
+        ).fetchone()
+
+    assert ist_neu is False
+    assert row["kaltmiete"] == 450.0
+    assert row["stadtteil"] == "Südvorstadt"
+    assert row["vermietertyp"] == "privat"
+    assert row["link"] == "https://example.com/new"
+
+
 def test_get_active_listings_filtert_aussortierte(tmp_path):
     db_path = tmp_path / "test.db"
     with get_connection(db_path) as conn:

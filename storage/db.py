@@ -76,13 +76,14 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
         return True
 
     conn.execute(
-        """UPDATE listings SET title=?, address=?, kaltmiete=?, nebenkosten=?, warmmiete=?,
-           kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, genossenschaftsanteil_eur=?,
-           wbs_pflicht=? WHERE id=?""",
+        """UPDATE listings SET title=?, address=?, stadtteil=?, kaltmiete=?, nebenkosten=?,
+           warmmiete=?, kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, vermietertyp=?,
+           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=? WHERE id=?""",
         (
-            listing.title, listing.address, listing.kaltmiete, listing.nebenkosten,
-            listing.warmmiete, listing.kaution, listing.groesse_m2, listing.zimmer,
-            ausstattung_json, listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht),
+            listing.title, listing.address, listing.stadtteil, listing.kaltmiete,
+            listing.nebenkosten, listing.warmmiete, listing.kaution, listing.groesse_m2,
+            listing.zimmer, ausstattung_json, listing.vermietertyp,
+            listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht), listing.link,
             existing["id"],
         ),
     )
