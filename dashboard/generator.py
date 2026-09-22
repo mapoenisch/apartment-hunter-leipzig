@@ -1,3 +1,4 @@
+import html
 import json
 from pathlib import Path
 
@@ -5,22 +6,52 @@ TEMPLATE_PATH = Path(__file__).resolve().parent / "template.html"
 DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "index.html"
 
 
+def _validate_url(url: str | None) -> str:
+    """Validate URL to prevent javascript: and other dangerous schemes."""
+    if not url or not isinstance(url, str):
+        return "#"
+    if url.startswith(("http://", "https://")):
+        return url
+    return "#"
+
+
 def _row_to_html(row: dict) -> str:
-    score_details = json.loads(row["score_details"]) if row.get("score_details") else {}
+    # Parse score_details with error handling
+    score_details_raw = row.get("score_details")
+    try:
+        score_details = json.loads(score_details_raw) if score_details_raw else {}
+    except json.JSONDecodeError:
+        score_details = {}
+
     tier = score_details.get("tier", "-")
     score = row.get("score")
     groesse = row.get("groesse_m2")
+    kaltmiete = row.get("kaltmiete")
+
+    # HTML-escape all string fields to prevent XSS
+    title = html.escape(row.get("title", ""))
+    stadtteil = html.escape(row.get("stadtteil", ""))
+    source = html.escape(row.get("source", ""))
+    status = html.escape(row.get("status", ""))
+    tier = html.escape(str(tier))
+
+    # Validate and escape the link URL
+    link = _validate_url(row.get("link"))
+    link_escaped = html.escape(link)
+
+    kaltmiete_str = f"{kaltmiete:.0f} €" if kaltmiete is not None else "-"
+    groesse_str = f"{groesse:.0f} m²" if groesse is not None else "-"
 
     return f"""<tr>
   <td>{score if score is not None else '-'}</td>
   <td>{tier}</td>
-  <td>{row.get('title', '')}</td>
-  <td>{row.get('stadtteil', '')}</td>
-  <td>{row.get('kaltmiete', 0):.0f} €</td>
-  <td>{f"{groesse:.0f} m²" if groesse else '-'}</td>
-  <td>{row.get('source', '')}</td>
-  <td>{row.get('status', '')}</td>
-  <td><a href="{row.get('link', '#')}" target="_blank">Inserat öffnen</a></td>
+  <td>{title}</td>
+  <td>{stadtteil}</td>
+  <td>{kaltmiete_str}</td>
+  <td>{groesse_str}</td>
+  <td>{source}</td>
+  <td>{status}</td>
+  <td><a href="{link_escaped}" target="_blank" rel="noopener noreferrer">Inserat öffnen</a></td>
 </tr>"""
 
 
@@ -28,7 +59,7 @@ def build_dashboard(rows: list[dict], output_path: Path | None = None) -> Path:
     output_path = output_path or DEFAULT_OUTPUT_PATH
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
     rows_html = "\n".join(_row_to_html(row) for row in rows)
-    html = template.replace("{{ROWS}}", rows_html)
+    html_content = template.replace("{{ROWS}}", rows_html)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(html, encoding="utf-8")
+    output_path.write_text(html_content, encoding="utf-8")
     return output_path
