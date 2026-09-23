@@ -14,3 +14,4 @@ config/local_*.yaml
 
 # Generiertes Dashboard (wird bei jedem Lauf neu gebaut)
 dashboard/index.html
+data/*.log
