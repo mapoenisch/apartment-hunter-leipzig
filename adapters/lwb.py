@@ -30,7 +30,12 @@ _DETAIL_EXTRACTION_JS = """
         result[label] = value;
     }
     const title = document.querySelector('h2')?.textContent.trim() || '';
-    return { felder: result, title, volltext: document.body.innerText };
+    // Nur das Detail-Panel (kleinster gemeinsamer Vorfahre aller h6-Felder),
+    // nicht document.body: daneben steht die Trefferliste, deren Karten
+    // "Balkon" nennen und sonst jeder Wohnung einen Balkon geben würden.
+    let panel = headings.length ? headings[0].parentElement : null;
+    while (panel && !headings.every(h => panel.contains(h))) panel = panel.parentElement;
+    return { felder: result, title, volltext: panel ? panel.innerText : '' };
 }
 """
 
@@ -117,11 +122,19 @@ def _build_listing(rohdaten: dict) -> Listing:
         else felder.get("Mietobjektnummer (Angebotsobjekt)", rohdaten["title"])
     )
 
-    volltext = rohdaten.get("volltext", "").lower()
-    ausstattung = [merkmal for merkmal in AUSSTATTUNGS_KEYWORDS if merkmal.lower() in volltext]
+    volltext = f"{rohdaten['title']} {rohdaten.get('volltext', '')}"
+    ausstattung = [
+        merkmal for merkmal in AUSSTATTUNGS_KEYWORDS
+        if re.search(rf"\b{merkmal}\b", volltext, re.IGNORECASE)
+    ]
 
-    wbs_wert = felder.get("WBS erforderlich", "nein").strip().lower()
-    wbs_pflicht = wbs_wert == "ja"
+    # Live verifiziert: ohne Pflicht steht "nein", mit Pflicht NICHT "ja",
+    # sondern der Text "WBS erforderlich". Deshalb alles außer "nein" als
+    # Pflicht werten, dazu der Titel ("Mit weißem Wohnberechtigungsschein").
+    wbs_wert = felder.get("WBS erforderlich", "").strip().lower()
+    wbs_pflicht = wbs_wert not in ("", "nein") or bool(
+        re.search(r"\bWBS\b|Wohnberechtigungsschein", rohdaten["title"], re.IGNORECASE)
+    )
 
     return Listing(
         source="lwb",

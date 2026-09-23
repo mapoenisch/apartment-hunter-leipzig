@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from scoring_engine import _score_groesse_zimmer, score_listing
+from scoring_engine import _score_groesse_zimmer, _stadtteil_modifier, score_listing
 
 BASE = Path(__file__).parent
 
@@ -93,3 +93,15 @@ def test_deutlich_zu_grosse_wohnung_scort_niedriger_als_exakter_treffer():
 
     assert score_zu_gross < score_exakt
     assert score_exakt == config["max_points"]["groesse_zimmer"]
+
+
+def test_stadtteil_modifier_fuer_plz_label_mit_gleichem_bonus():
+    kriterien, _, _ = _laden()
+    listing = {"stadtteil": "Schönau/Grünau-Ost/Grünau-Mitte/Grünau-Nord"}
+    assert _stadtteil_modifier(listing, kriterien) == 5.0
+
+
+def test_stadtteil_modifier_fuer_plz_label_mit_widerspruechlichem_bonus_ist_neutral():
+    kriterien, _, _ = _laden()
+    listing = {"stadtteil": "Großzschocher/Knautkleeberg-Knauthain/Hartmannsdorf-Knautnaundorf/Lausen-Grünau"}
+    assert _stadtteil_modifier(listing, kriterien) == 0.0

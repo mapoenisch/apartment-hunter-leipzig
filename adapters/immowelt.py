@@ -3,7 +3,7 @@ import re
 from adapters.base import SourceAdapter
 from adapters.browser_utils import launch_page
 from models import Listing
-from stadtteile import finde_stadtteil
+from stadtteile import bestimme_stadtteil
 
 SEARCH_URL = "https://www.immowelt.de/suche/mieten/wohnung/sachsen/leipzig-04103/ad08de10168"
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
@@ -104,7 +104,7 @@ def _parse_stadtteil(address_text: str) -> str:
     teile = [teil.strip() for teil in address_text.split(",")]
     if len(teile) >= 2:
         return teile[1]
-    return finde_stadtteil(address_text)
+    return bestimme_stadtteil(address_text)
 
 
 def _ist_gewerblicher_anbieter(publisher_text: str) -> bool:

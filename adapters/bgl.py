@@ -8,12 +8,13 @@ from bs4 import BeautifulSoup
 from adapters.base import SourceAdapter
 from adapters.browser_utils import USER_AGENT
 from models import Listing
-from stadtteile import finde_stadtteil
+from stadtteile import bestimme_stadtteil
 
 SEARCH_URL = "https://www.bgl.de/vermietung/wohnungsangebot"
 BASE_URL = "https://www.bgl.de"
 RATE_LIMIT_SECONDS = 1.5
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
+UEBERSCHRIFT_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 
 
 class BglAdapter(SourceAdapter):
@@ -67,22 +68,21 @@ class BglAdapter(SourceAdapter):
         zimmer = self._parse_zahl(details.get("Zimmer"))
         external_id = details.get("Objektnummer", link)
 
-        # Stadtteil-Erkennung: erst die Adresse aus der Trefferliste probieren
-        # (präzise, aber oft ohne Stadtteil-Wort, z.B. "Rosenweg 44, 04209
-        # Leipzig"). Schlägt das fehl, NICHT die gesamte gerenderte Seite
-        # durchsuchen (Nav/Footer/Querverweise enthalten oft unzusammen-
-        # hängende Stadtteilnamen anderer Objekte) - stattdessen nur
-        # Objektbeschreibung + Lagebeschreibung, die tatsächlich von diesem
-        # Inserat handeln.
-        stadtteil = finde_stadtteil(address) if address else ""
-        if not stadtteil:
-            beschreibung = self._extrahiere_beschreibungstexte(soup)
-            stadtteil = finde_stadtteil(beschreibung)
+        # Nie die ganze Seite durchsuchen: Navigation und Seitenfuß enthalten
+        # fremde Stadtteilnamen und Wörter wie "aufzugeben", Objekt- und
+        # Lagebeschreibung beschreiben die ganze Wohnanlage ("viele mit Balkon",
+        # "Auerbachs Keller"). Die Merkmale DIESER Wohnung stehen nur im
+        # Titel und im Abschnitt "Ausstattung".
+        beschreibung = self._abschnitt_text(soup, {"Objektbeschreibung", "Lagebeschreibung"})
+        stadtteil = bestimme_stadtteil(address, beschreibung)
 
-        volltext = soup.get_text(" ", strip=True)
-        volltext_klein = volltext.lower()
-        ausstattung = [merkmal for merkmal in AUSSTATTUNGS_KEYWORDS if merkmal.lower() in volltext_klein]
-        wbs_pflicht = "wbs" in volltext_klein or "wohnberechtigungsschein" in volltext_klein
+        ausstattungs_text = f"{title} {self._abschnitt_text(soup, {'Ausstattung'})}"
+        ausstattung = [
+            merkmal for merkmal in AUSSTATTUNGS_KEYWORDS
+            if re.search(rf"\b{merkmal}\b", ausstattungs_text, re.IGNORECASE)
+        ]
+        wbs_text = f"{ausstattungs_text} {self._abschnitt_text(soup, {'Objektbeschreibung'})}"
+        wbs_pflicht = bool(re.search(r"\bWBS\b|Wohnberechtigungsschein", wbs_text, re.IGNORECASE))
 
         return Listing(
             source="bgl",
@@ -102,19 +102,15 @@ class BglAdapter(SourceAdapter):
         )
 
     @staticmethod
-    def _extrahiere_beschreibungstexte(soup: BeautifulSoup) -> str:
-        """Sammelt nur den Text der Abschnitte "Objektbeschreibung" und
-        "Lagebeschreibung" (jeweils alles zwischen der <h3>-Überschrift und
-        der nächsten <h3>), statt die komplette Seite zu durchsuchen. Das
-        verhindert, dass Stadtteilnamen aus Navigation/Footer/anderen
-        Objekt-Querverweisen fälschlich diesem Inserat zugeordnet werden."""
-        ziel_ueberschriften = {"Objektbeschreibung", "Lagebeschreibung"}
+    def _abschnitt_text(soup: BeautifulSoup, ueberschriften: set[str]) -> str:
+        """Text der Abschnitte mit den genannten <h3>-Überschriften, jeweils
+        bis zur nächsten Überschrift."""
         teile = []
         for h3 in soup.find_all("h3"):
-            if h3.get_text(strip=True) not in ziel_ueberschriften:
+            if h3.get_text(strip=True) not in ueberschriften:
                 continue
             sibling = h3.next_sibling
-            while sibling is not None and getattr(sibling, "name", None) != "h3":
+            while sibling is not None and getattr(sibling, "name", None) not in UEBERSCHRIFT_TAGS:
                 if hasattr(sibling, "get_text"):
                     teile.append(sibling.get_text(" ", strip=True))
                 elif isinstance(sibling, str):
