@@ -5,6 +5,10 @@ from pathlib import Path
 
 import yaml
 
+from adapters.bgl import BglAdapter
+from adapters.immowelt import ImmoweltAdapter
+from adapters.kleinanzeigen_mail import KleinanzeigenMailAdapter
+from adapters.lwb import LwbAdapter
 from adapters.vlw_eg import VlwEgAdapter
 from dashboard.generator import build_dashboard
 from storage.db import get_active_listings, get_all_listings, get_connection, upsert_listing
@@ -14,7 +18,13 @@ SCORING_DIR = PROJEKT_ROOT / "wohnung-scoring-engine"
 sys.path.insert(0, str(SCORING_DIR))
 from scoring_engine import score_listing  # noqa: E402
 
-STANDARD_ADAPTER = [("vlw_eg", VlwEgAdapter())]
+STANDARD_ADAPTER = [
+    ("vlw_eg", VlwEgAdapter()),
+    ("bgl", BglAdapter()),
+    ("lwb", LwbAdapter()),
+    ("immowelt", ImmoweltAdapter()),
+    ("kleinanzeigen", KleinanzeigenMailAdapter()),
+]
 
 
 def _lade_yaml(name: str) -> dict:
