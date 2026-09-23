@@ -56,6 +56,8 @@ absichtlich.
 Erlaubte Statuswerte: `beworben`, `besichtigung`, `abgesagt`, `zugesagt`.
 Die `<listing_id>` steht in der ersten Spalte des Dashboards bzw. lässt sich
 über die SQLite-DB (`data/apartment_hunter.db`, Tabelle `listings`) nachschlagen.
+Nach jedem Statuswechsel baut `track.py` das Dashboard sofort neu (ohne neuen
+Suchlauf), die Seite im Browser also einfach neu laden.
 
 ## Bekannte Einschränkung: Immowelt
 

@@ -37,6 +37,7 @@ def test_parse_detail_page_extrahiert_alle_felder():
     assert listing.external_id == "1/8903/6/56"
     assert "Balkon" in listing.ausstattung
     assert listing.stadtteil == "Lindenau"
+    assert listing.address == "Rosenweg 44, 04209 Leipzig"
 
 
 def test_parse_detail_page_ignoriert_stadtteile_ausserhalb_beschreibung():
