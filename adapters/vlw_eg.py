@@ -6,10 +6,10 @@ import requests
 from bs4 import BeautifulSoup
 
 from adapters.base import SourceAdapter
+from adapters.browser_utils import USER_AGENT
 from models import Listing
 
 SEARCH_URL = "https://www.vlw-eg.de/ueber-uns/wohnungsangebote/"
-USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 RATE_LIMIT_SECONDS = 1.5
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 
