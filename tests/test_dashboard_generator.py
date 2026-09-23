@@ -147,3 +147,22 @@ def test_rel_noopener_noreferrer_fuer_externe_links(tmp_path):
     # Should have proper rel attribute
     assert 'rel="noopener noreferrer"' in inhalt
     assert 'target="_blank"' in inhalt
+
+
+def test_wbs_spalte_zeigt_ja_nur_bei_wbs_pflicht(tmp_path):
+    basis = {
+        "score": 50.0, "score_details": '{}', "stadtteil": "Test",
+        "warmmiete": 500.0, "groesse_m2": 40.0, "source": "test",
+        "status": "neu", "link": "https://example.com",
+    }
+    rows = [
+        {**basis, "id": 1, "title": "Mit WBS", "wbs_pflicht": 1},
+        {**basis, "id": 2, "title": "Ohne WBS", "wbs_pflicht": 0},
+    ]
+    output_path = tmp_path / "index.html"
+    build_dashboard(rows, output_path=output_path)
+    inhalt = output_path.read_text(encoding="utf-8")
+
+    assert '<th data-key="wbs">WBS</th>' in inhalt
+    assert inhalt.count('<td class="wbs-ja">ja</td>') == 1
+    assert "<td>–</td>" in inhalt

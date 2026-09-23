@@ -43,6 +43,8 @@ def _row_to_html(row: dict) -> str:
     warmmiete_str = f"{warmmiete:.0f} €" if warmmiete is not None else "-"
     groesse_str = f"{groesse:.0f} m²" if groesse is not None else "-"
     score_str = html.escape(str(score)) if score is not None else "-"
+    # "–" statt "nein": Immowelt und Kleinanzeigen liefern gar keine WBS-Angabe.
+    wbs_zelle = '<td class="wbs-ja">ja</td>' if row.get("wbs_pflicht") else "<td>–</td>"
     id_str = html.escape(str(listing_id)) if listing_id is not None else "-"
 
     return f"""<tr>
@@ -53,6 +55,7 @@ def _row_to_html(row: dict) -> str:
   <td>{stadtteil}</td>
   <td>{warmmiete_str}</td>
   <td>{groesse_str}</td>
+  {wbs_zelle}
   <td>{source}</td>
   <td>{status}</td>
   <td><a href="{link_escaped}" target="_blank" rel="noopener noreferrer">Inserat öffnen</a></td>
