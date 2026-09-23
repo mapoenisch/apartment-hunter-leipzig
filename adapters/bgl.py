@@ -88,7 +88,7 @@ class BglAdapter(SourceAdapter):
             source="bgl",
             external_id=external_id,
             title=title,
-            address="",
+            address=address,
             stadtteil=stadtteil,
             kaltmiete=kaltmiete,
             link=link,

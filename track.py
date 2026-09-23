@@ -4,7 +4,8 @@ from datetime import datetime
 from pathlib import Path
 
 from calendar_integration import create_event
-from storage.db import get_connection, get_listing_by_id, set_listing_status
+from dashboard.generator import build_dashboard
+from storage.db import get_active_listings, get_connection, get_listing_by_id, set_listing_status
 
 ALLOWED_STATUS = {"beworben", "besichtigung", "abgesagt", "zugesagt"}
 TERMIN_FORMAT = "%d.%m.%Y %H:%M"
@@ -16,6 +17,7 @@ def track_listing(
     termin: datetime | None = None,
     db_path: Path | None = None,
     calendar_creator=create_event,
+    dashboard_output: Path | None = None,
 ) -> dict:
     if status not in ALLOWED_STATUS:
         return {
@@ -53,6 +55,10 @@ def track_listing(
 
         set_listing_status(conn, listing_id, status)
         listing_title = listing["title"]
+        aktive_zeilen = [dict(r) for r in get_active_listings(conn)]
+
+    dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
+    build_dashboard(aktive_zeilen, **dashboard_kwargs)
 
     return {
         "ok": True,
@@ -91,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Status von Listing {args.listing_id} (\"{ergebnis['listing_title']}\") auf '{args.status}' gesetzt.")
     if ergebnis["calendar_event_created"]:
         print("Termin im Apple Calendar (iCloud) angelegt.")
+    print("Dashboard aktualisiert.")
     return 0
 
 

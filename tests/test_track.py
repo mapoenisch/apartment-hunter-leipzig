@@ -1,8 +1,16 @@
 from datetime import datetime
 
+import pytest
+
+import dashboard.generator
 from models import Listing
 from storage.db import get_connection, upsert_listing
 from track import track_listing
+
+
+@pytest.fixture(autouse=True)
+def _dashboard_nicht_ins_repo_schreiben(tmp_path, monkeypatch):
+    monkeypatch.setattr(dashboard.generator, "DEFAULT_OUTPUT_PATH", tmp_path / "default_index.html")
 
 
 def _sample_listing(external_id="1"):
@@ -25,6 +33,26 @@ def _db_mit_listing(tmp_path, external_id="1"):
         upsert_listing(conn, _sample_listing(external_id=external_id))
         listing_id = conn.execute("SELECT id FROM listings").fetchone()["id"]
     return db_path, listing_id
+
+
+def test_track_listing_baut_dashboard_mit_neuem_status_neu(tmp_path):
+    db_path, listing_id = _db_mit_listing(tmp_path)
+    dashboard_path = tmp_path / "index.html"
+
+    track_listing(listing_id, "beworben", db_path=db_path, dashboard_output=dashboard_path)
+
+    inhalt = dashboard_path.read_text(encoding="utf-8")
+    assert "Schöne Wohnung" in inhalt
+    assert "<td>beworben</td>" in inhalt
+
+
+def test_track_listing_baut_dashboard_bei_fehler_nicht_neu(tmp_path):
+    db_path, _ = _db_mit_listing(tmp_path)
+    dashboard_path = tmp_path / "index.html"
+
+    track_listing(999, "beworben", db_path=db_path, dashboard_output=dashboard_path)
+
+    assert not dashboard_path.exists()
 
 
 def test_track_listing_setzt_status_ohne_termin(tmp_path):
