@@ -104,3 +104,12 @@ def get_all_listings(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     werden können, statt dauerhaft ausgeschlossen zu bleiben.
     """
     return conn.execute("SELECT * FROM listings ORDER BY score DESC").fetchall()
+
+
+def get_listing_by_id(conn: sqlite3.Connection, listing_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM listings WHERE id = ?", (listing_id,)).fetchone()
+
+
+def set_listing_status(conn: sqlite3.Connection, listing_id: int, status: str) -> bool:
+    cursor = conn.execute("UPDATE listings SET status = ? WHERE id = ?", (status, listing_id))
+    return cursor.rowcount > 0
