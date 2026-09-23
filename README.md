@@ -48,6 +48,11 @@ Status setzen und Besichtigungstermin anlegen:
 python track.py <listing_id> besichtigung --termin "28.09.2026 17:00"
 ```
 
+Wird derselbe Befehl mit demselben `--termin`-Wert erneut ausgeführt, legt das
+Skript einen weiteren, doppelten Kalendertermin an – es gibt keine
+Duplikatserkennung, daher denselben `--termin` nicht mehrfach ausführen, außer
+absichtlich.
+
 Erlaubte Statuswerte: `beworben`, `besichtigung`, `abgesagt`, `zugesagt`.
 Die `<listing_id>` steht in der ersten Spalte des Dashboards bzw. lässt sich
 über die SQLite-DB (`data/apartment_hunter.db`, Tabelle `listings`) nachschlagen.

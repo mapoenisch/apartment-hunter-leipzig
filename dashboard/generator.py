@@ -24,6 +24,7 @@ def _row_to_html(row: dict) -> str:
         score_details = {}
 
     tier = score_details.get("tier", "-")
+    listing_id = row.get("id")
     score = row.get("score")
     groesse = row.get("groesse_m2")
     warmmiete = row.get("warmmiete")
@@ -42,8 +43,10 @@ def _row_to_html(row: dict) -> str:
     warmmiete_str = f"{warmmiete:.0f} €" if warmmiete is not None else "-"
     groesse_str = f"{groesse:.0f} m²" if groesse is not None else "-"
     score_str = html.escape(str(score)) if score is not None else "-"
+    id_str = html.escape(str(listing_id)) if listing_id is not None else "-"
 
     return f"""<tr>
+  <td>{id_str}</td>
   <td>{score_str}</td>
   <td>{tier}</td>
   <td>{title}</td>

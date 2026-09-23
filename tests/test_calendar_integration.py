@@ -36,6 +36,24 @@ def test_build_applescript_escaped_anfuehrungszeichen():
     assert '\\"Altbau-Charme\\"' in script
 
 
+def test_build_applescript_setzt_datumsfelder_statt_textformat():
+    script = build_applescript(
+        title="Test",
+        start=datetime(2026, 9, 28, 17, 0),
+        end=datetime(2026, 9, 28, 18, 0),
+    )
+
+    assert "set year of startDate to 2026" in script
+    assert "set month of startDate to 9" in script
+    assert "set day of startDate to 28" in script
+    assert "set time of startDate to 61200" in script  # 17*3600
+    assert "set year of endDate to 2026" in script
+    assert "set month of endDate to 9" in script
+    assert "set day of endDate to 28" in script
+    assert "set time of endDate to 64800" in script  # 18*3600
+    assert 'date "' not in script  # keine locale-abhängigen Text-Datumsliterale mehr
+
+
 def test_create_event_ruft_osascript_mit_erwartetem_kommando_auf():
     aufrufe = {}
 
