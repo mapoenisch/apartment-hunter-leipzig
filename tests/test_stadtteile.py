@@ -1,4 +1,38 @@
-from stadtteile import LEIPZIG_STADTTEILE, finde_stadtteil
+from stadtteile import LEIPZIG_STADTTEILE, bestimme_stadtteil, finde_stadtteil, stadtteile_zur_plz
+
+
+def test_plz_liefert_alle_passenden_stadtteile():
+    assert stadtteile_zur_plz("Ulmer Straße 24, 04209 Leipzig") == [
+        "Schönau", "Grünau-Ost", "Grünau-Mitte", "Grünau-Nord",
+    ]
+
+
+def test_plz_ohne_leipziger_plz_liefert_leere_liste():
+    assert stadtteile_zur_plz("Virchowstr. 1, 04435 Schkeuditz") == []
+    assert stadtteile_zur_plz("Keine Postleitzahl") == []
+
+
+def test_bestimme_stadtteil_nimmt_namen_aus_der_adresse_zuerst():
+    assert bestimme_stadtteil("Viertelsweg 2, 04157 Gohlis-Nord", "nahe Möckern") == "Gohlis-Nord"
+
+
+def test_bestimme_stadtteil_nimmt_eindeutige_plz():
+    assert bestimme_stadtteil("Cöthner Straße 2, 04155 Leipzig") == "Gohlis-Süd"
+
+
+def test_bestimme_stadtteil_nimmt_beschreibung_wenn_sie_zur_plz_passt():
+    assert bestimme_stadtteil("Heimteichstraße 27, 04179 Leipzig", "ruhige Lage in Leutzsch") == "Leutzsch"
+
+
+def test_bestimme_stadtteil_ignoriert_beschreibung_die_der_plz_widerspricht():
+    """Live-Daten 2026-09-23: BGL-Beschreibungen nennen oft Nachbarviertel
+    ("Nachbarschaft zu Leipzig-Lindenau" bei einer Wohnung in 04209 Grünau)."""
+    ergebnis = bestimme_stadtteil("Rosenweg 44, 04209 Leipzig", "Nachbarschaft zu Leipzig-Lindenau")
+    assert ergebnis == "Schönau/Grünau-Ost/Grünau-Mitte/Grünau-Nord"
+
+
+def test_bestimme_stadtteil_ohne_plz_nimmt_beschreibung():
+    assert bestimme_stadtteil("Rosenweg 44, Leipzig", "Nachbarschaft zu Leipzig-Lindenau") == "Lindenau"
 
 
 def test_findet_stadtteil_in_objektbeschreibung():

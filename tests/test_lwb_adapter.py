@@ -49,6 +49,29 @@ def test_build_listing_erkennt_wbs_pflicht():
     assert listing.wbs_pflicht is True
 
 
+def test_build_listing_erkennt_wbs_pflicht_im_echten_feldformat():
+    """Live-Daten 2026-09-23: Bei WBS-Pflicht liefert das Feld nicht "ja",
+    sondern den Text "WBS erforderlich"; nur ohne Pflicht steht "nein"."""
+    rohdaten = _beispiel_rohdaten()
+    rohdaten["felder"]["WBS erforderlich"] = "WBS erforderlich"
+
+    assert _build_listing(rohdaten).wbs_pflicht is True
+
+
+def test_build_listing_erkennt_wbs_pflicht_im_titel():
+    rohdaten = _beispiel_rohdaten(title="Mit weißem Wohnberechtigungsschein ins neue Zuhause")
+    del rohdaten["felder"]["WBS erforderlich"]
+
+    assert _build_listing(rohdaten).wbs_pflicht is True
+
+
+def test_build_listing_ohne_wbs_angabe_ist_nicht_wbs_pflichtig():
+    rohdaten = _beispiel_rohdaten()
+    del rohdaten["felder"]["WBS erforderlich"]
+
+    assert _build_listing(rohdaten).wbs_pflicht is False
+
+
 def test_build_listing_wirft_bei_fehlender_gesamtmiete():
     rohdaten = _beispiel_rohdaten()
     del rohdaten["felder"]["Gesamtmiete"]

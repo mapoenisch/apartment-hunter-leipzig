@@ -36,7 +36,7 @@ def test_parse_detail_page_extrahiert_alle_felder():
     assert listing.vermietertyp == "genossenschaft"
     assert listing.external_id == "1/8903/6/56"
     assert "Balkon" in listing.ausstattung
-    assert listing.stadtteil == "Lindenau"
+    assert listing.stadtteil == "Schönau/Grünau-Ost/Grünau-Mitte/Grünau-Nord"
     assert listing.address == "Rosenweg 44, 04209 Leipzig"
 
 
@@ -65,10 +65,52 @@ def test_parse_detail_page_ignoriert_stadtteile_ausserhalb_beschreibung():
     listing = adapter._parse_detail_page(
         html,
         link="https://www.bgl.de/test",
-        address="Rosenweg 44, 04209 Leipzig",
+        address="Rosenweg 44, Leipzig",
     )
 
     assert listing.stadtteil == "Lindenau"
+
+
+def test_parse_detail_page_liest_ausstattung_nur_aus_titel_und_ausstattungsabschnitt():
+    """Live-Daten 2026-09-23: "Aufzug" wurde aus "Wohnungsanfrage aufzugeben"
+    im Seitenfuß erkannt, "Balkon" aus der Objektbeschreibung des ganzen
+    Hauses und "Keller" aus "Auerbachs Keller" in der Lagebeschreibung."""
+    html = """<html><body>
+    <h1>schicke 2 Raum Wohnung</h1>
+    <ul class="facts">
+        <li><span>Kaltmiete</span><strong>379 €</strong></li>
+        <li><span>Gesamtmiete</span><strong>537 €</strong></li>
+    </ul>
+    <h3>Objektbeschreibung</h3>
+    <p>Die sanierten 1-4 Zimmerwohnungen, fast alle mit Balkon.</p>
+    <h3>Lagebeschreibung</h3>
+    <p>Bis zu Auerbachs Keller ist es nicht weit.</p>
+    <h3>Ausstattung</h3>
+    <p class="ausstattung">Fußboden: PVC</p>
+    <ul class="features"><li>Aufzug</li></ul>
+    <h4>Interesse an einer Wohnung?</h4>
+    <p>Nutzen Sie das Formular, um eine Wohnungsanfrage aufzugeben.</p>
+    </body></html>"""
+
+    listing = BglAdapter()._parse_detail_page(html, link="https://www.bgl.de/test")
+
+    assert listing.ausstattung == ["Aufzug"]
+    assert listing.wbs_pflicht is False
+
+
+def test_parse_detail_page_erkennt_wbs_im_titel():
+    html = """<html><body>
+    <h1>3 Zimmer mit Balkon - Ausschließlich mit weißem WBS für 3 Personen!</h1>
+    <ul class="facts">
+        <li><span>Kaltmiete</span><strong>379 €</strong></li>
+        <li><span>Gesamtmiete</span><strong>537 €</strong></li>
+    </ul>
+    </body></html>"""
+
+    listing = BglAdapter()._parse_detail_page(html, link="https://www.bgl.de/test")
+
+    assert listing.wbs_pflicht is True
+    assert listing.ausstattung == ["Balkon"]
 
 
 def test_parse_detail_page_wirft_bei_fehlender_kaltmiete():

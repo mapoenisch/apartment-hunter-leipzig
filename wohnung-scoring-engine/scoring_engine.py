@@ -72,7 +72,14 @@ def _score_inserat_frische(listing: dict, config: dict, heute: date) -> float:
 
 
 def _stadtteil_modifier(listing: dict, kriterien: dict) -> float:
-    return float(kriterien["stadtteile_modifier"].get(listing.get("stadtteil", ""), 0))
+    modifier = kriterien["stadtteile_modifier"]
+    stadtteil = listing.get("stadtteil") or ""
+    if stadtteil in modifier:
+        return float(modifier[stadtteil])
+    # Sammel-Label aus einer mehrdeutigen PLZ ("Schönau/Grünau-Ost"): nur
+    # bewerten, wenn alle Kandidaten gleich gewichtet sind, sonst neutral.
+    werte = {modifier.get(teil, 0) for teil in stadtteil.split("/")}
+    return float(werte.pop()) if len(werte) == 1 else 0.0
 
 
 def _tier_fuer_score(score: float, config: dict) -> str:
