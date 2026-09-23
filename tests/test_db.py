@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from models import Listing
-from storage.db import get_connection, upsert_listing, get_active_listings, get_all_listings
+from storage.db import get_connection, upsert_listing, get_active_listings, get_all_listings, get_listing_by_id, set_listing_status
 
 
 def _sample_listing(external_id="1", kaltmiete=400.0):
@@ -96,3 +96,47 @@ def test_get_all_listings_liefert_auch_aussortierte(tmp_path):
 
     assert len(alle) == 2
     assert {row["external_id"] for row in alle} == {"1", "2"}
+
+
+def test_get_listing_by_id_findet_vorhandenes_listing(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        upsert_listing(conn, _sample_listing(external_id="1"))
+        inserted = conn.execute("SELECT id FROM listings").fetchone()
+
+    with get_connection(db_path) as conn:
+        row = get_listing_by_id(conn, inserted["id"])
+
+    assert row is not None
+    assert row["external_id"] == "1"
+
+
+def test_get_listing_by_id_liefert_none_bei_unbekannter_id(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        row = get_listing_by_id(conn, 999)
+
+    assert row is None
+
+
+def test_set_listing_status_aktualisiert_status(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        upsert_listing(conn, _sample_listing(external_id="1"))
+        listing_id = conn.execute("SELECT id FROM listings").fetchone()["id"]
+
+    with get_connection(db_path) as conn:
+        aktualisiert = set_listing_status(conn, listing_id, "beworben")
+
+    assert aktualisiert is True
+    with get_connection(db_path) as conn:
+        row = get_listing_by_id(conn, listing_id)
+    assert row["status"] == "beworben"
+
+
+def test_set_listing_status_liefert_false_bei_unbekannter_id(tmp_path):
+    db_path = tmp_path / "test.db"
+    with get_connection(db_path) as conn:
+        aktualisiert = set_listing_status(conn, 999, "beworben")
+
+    assert aktualisiert is False
