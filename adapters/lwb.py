@@ -12,6 +12,12 @@ SEARCH_URL = (
 MAX_WARMMIETE = 650
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 MIETOBJEKTNUMMER_LABEL = "Mietobjektnummer (Angebotsobjekt)"
+# Diese Felder aktualisieren sich live gegen die echte Seite verifiziert
+# nicht synchron - Mietobjektnummer wechselt oft, bevor Gesamtmiete/Kaltmiete/
+# Stadtteil nachziehen. Die Stabilitätsprüfung muss daher auf ALLE hier
+# gelisteten Felder warten, nicht nur auf die Mietobjektnummer, sonst kann sie
+# eine neue Nummer mit noch alten Preis-/Stadtteil-Werten kombinieren.
+STABILITAETS_FELDER = (MIETOBJEKTNUMMER_LABEL, "Gesamtmiete", "Kaltmiete", "Stadtteil")
 
 _DETAIL_EXTRACTION_JS = """
 () => {
@@ -43,12 +49,12 @@ class LwbAdapter(SourceAdapter):
             # eine Karte aktualisiert das Detail-Panel in-place, es findet
             # keine Navigation statt (kein go_back() nötig/möglich).
             anzahl = page.locator(".formitem-generic").count()
-            vorherige_mietobjektnummer = None
+            vorherige_werte = None
             for index in range(anzahl):
                 try:
                     page.locator(".formitem-generic").nth(index).click()
-                    rohdaten = _warte_auf_stabiles_detail(page, vorherige_mietobjektnummer)
-                    vorherige_mietobjektnummer = rohdaten["felder"].get(MIETOBJEKTNUMMER_LABEL)
+                    rohdaten = _warte_auf_stabiles_detail(page, vorherige_werte)
+                    vorherige_werte = _stabilitaets_werte(rohdaten)
                     rohdaten["link"] = page.url
                     listings.append(_build_listing(rohdaten))
                 except Exception as exc:
@@ -57,27 +63,31 @@ class LwbAdapter(SourceAdapter):
         return listings
 
 
-def _warte_auf_stabiles_detail(
-    page, vorherige_mietobjektnummer: str | None, timeout_s: float = 20.0, poll_s: float = 0.25
-) -> dict:
-    """Wartet nach einem Klick, bis das Detail-Panel eine neue, eingeschwungene
-    Mietobjektnummer zeigt. Ein einzelner Textwechsel reicht als Signal nicht:
-    das Panel aktualisiert seine Felder asynchron und nacheinander (Mietobjekt-
-    nummer oft vor Stadtteil/Miete), live gegen die echte Seite verifiziert
-    lieferte ein einzelner Wechsel-Check bei jedem zweiten Klick eine Mischung
-    aus altem und neuem Inserat oder ließ Karten ganz ausfallen. Erst wenn
-    zwei aufeinanderfolgende Abfragen denselben (neuen) Wert liefern, gilt
-    das Panel als eingeschwungen."""
+def _stabilitaets_werte(rohdaten: dict) -> tuple:
+    return tuple(rohdaten["felder"].get(feld) for feld in STABILITAETS_FELDER)
+
+
+def _warte_auf_stabiles_detail(page, vorherige_werte: tuple | None, timeout_s: float = 20.0, poll_s: float = 0.25) -> dict:
+    """Wartet nach einem Klick, bis das Detail-Panel eingeschwungen ist. Ein
+    einzelner Textwechsel bei nur einem Feld reicht als Signal nicht: das
+    Panel aktualisiert seine Felder asynchron und nacheinander (Mietobjekt-
+    nummer oft vor Stadtteil/Miete) - live gegen die echte Seite verifiziert
+    lieferte ein Check nur auf die Mietobjektnummer bei jedem zweiten Klick
+    eine neue Nummer kombiniert mit noch altem Stadtteil/Preis. Deshalb müssen
+    ALLE Felder aus STABILITAETS_FELDER gemeinsam als Tupel stabil UND neu
+    sein (zwei aufeinanderfolgende Abfragen liefern dasselbe Tupel), bevor das
+    Panel als eingeschwungen gilt."""
     deadline = time.monotonic() + timeout_s
-    letzte_mietobjektnummer = None
+    letzte_werte = None
     while time.monotonic() < deadline:
         page.wait_for_timeout(int(poll_s * 1000))
         rohdaten = page.evaluate(_DETAIL_EXTRACTION_JS)
+        werte = _stabilitaets_werte(rohdaten)
         mon = rohdaten["felder"].get(MIETOBJEKTNUMMER_LABEL)
-        if mon and mon != vorherige_mietobjektnummer and mon == letzte_mietobjektnummer:
+        if mon and werte != vorherige_werte and werte == letzte_werte:
             return rohdaten
-        letzte_mietobjektnummer = mon
-    raise TimeoutError(f"LWB-Detailpanel wurde nicht stabil (letzter Wert: {letzte_mietobjektnummer!r})")
+        letzte_werte = werte
+    raise TimeoutError(f"LWB-Detailpanel wurde nicht stabil (letzte Werte: {letzte_werte!r})")
 
 
 def _parse_euro(value: str) -> float:
@@ -120,7 +130,7 @@ def _build_listing(rohdaten: dict) -> Listing:
         address="",
         stadtteil=felder.get("Stadtteil", ""),
         kaltmiete=kaltmiete,
-        link=rohdaten.get("link", SEARCH_URL),
+        link=rohdaten["link"],
         vermietertyp="gesellschaft",
         nebenkosten=nebenkosten,
         warmmiete=warmmiete,

@@ -6,12 +6,12 @@ import requests
 from bs4 import BeautifulSoup
 
 from adapters.base import SourceAdapter
+from adapters.browser_utils import USER_AGENT
 from models import Listing
 from stadtteile import finde_stadtteil
 
 SEARCH_URL = "https://www.bgl.de/vermietung/wohnungsangebot"
 BASE_URL = "https://www.bgl.de"
-USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 RATE_LIMIT_SECONDS = 1.5
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 

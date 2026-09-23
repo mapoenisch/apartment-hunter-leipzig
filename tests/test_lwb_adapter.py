@@ -6,6 +6,7 @@ from adapters.lwb import _build_listing
 def _beispiel_rohdaten(**overrides) -> dict:
     rohdaten = {
         "title": "Betreutes Wohnen am Bayerischen Bahnhof",
+        "link": "https://portal1s.easysquare.com/meinelwb/index.html#form/163549",
         "felder": {
             "Nutzungsart": "Wohnung",
             "Stadtteil": "Zentrum-Süd",
