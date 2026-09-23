@@ -35,18 +35,23 @@ def track_listing(
         if listing is None:
             return {"ok": False, "fehler": f"Kein Listing mit id={listing_id} gefunden."}
 
-        set_listing_status(conn, listing_id, status)
-
         calendar_event_created = False
         if status == "besichtigung" and termin is not None:
-            calendar_creator(
-                title=f"Besichtigung: {listing['title']}",
-                start=termin,
-                location=listing["address"] or "",
-                notes=listing["link"] or "",
-            )
+            try:
+                calendar_creator(
+                    title=f"Besichtigung: {listing['title']}",
+                    start=termin,
+                    location=listing["address"] or "",
+                    notes=listing["link"] or "",
+                )
+            except Exception as exc:
+                return {
+                    "ok": False,
+                    "fehler": f"Kalendertermin konnte nicht angelegt werden, Status wurde nicht geändert: {exc}",
+                }
             calendar_event_created = True
 
+        set_listing_status(conn, listing_id, status)
         listing_title = listing["title"]
 
     return {

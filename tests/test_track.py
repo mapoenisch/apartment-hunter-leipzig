@@ -113,6 +113,27 @@ def test_track_listing_besichtigung_ohne_termin_legt_keinen_kalendertermin_an(tm
     assert aufrufe == []
 
 
+def test_track_listing_kalenderfehler_aendert_status_nicht(tmp_path):
+    db_path, listing_id = _db_mit_listing(tmp_path)
+
+    def fake_calendar_creator(**kwargs):
+        raise RuntimeError("Calendar-App nicht erreichbar")
+
+    ergebnis = track_listing(
+        listing_id,
+        "besichtigung",
+        termin=datetime(2026, 9, 28, 17, 0),
+        db_path=db_path,
+        calendar_creator=fake_calendar_creator,
+    )
+
+    assert ergebnis["ok"] is False
+    assert "Calendar-App nicht erreichbar" in ergebnis["fehler"]
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT status FROM listings WHERE id = ?", (listing_id,)).fetchone()
+    assert row["status"] == "neu"
+
+
 import track
 
 
