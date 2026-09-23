@@ -18,8 +18,9 @@ def launch_page():
     Erstellt explizit einen eigenen BrowserContext statt page.context zu
     verwenden - Playwright verweigert page.context.new_page() auf der von
     browser.new_page() direkt erzeugten Standard-Page ("Please use
-    browser.new_context()"), was Immowelt beim Öffnen der Detailseiten
-    brauchte."""
+    browser.new_context()"). Das brauchte ursprünglich Immowelts (inzwischen
+    entfernte) Detailseiten-Navigation; bleibt als robusterer Startzustand
+    erhalten, falls ein künftiger Adapter wieder zusätzliche Pages öffnet."""
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         context = browser.new_context(user_agent=USER_AGENT)

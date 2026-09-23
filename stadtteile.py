@@ -1,3 +1,5 @@
+import re
+
 LEIPZIG_STADTTEILE: list[str] = [
     "Zentrum", "Zentrum-Ost", "Zentrum-Südost", "Zentrum-Süd", "Zentrum-West",
     "Zentrum-Nordwest", "Zentrum-Nord",
@@ -27,8 +29,10 @@ def finde_stadtteil(text: str) -> str:
     (z.B. in einer Adresse oder Objektbeschreibung). Längere Namen zuerst
     prüfen, damit z.B. 'Zentrum-Ost' vor 'Zentrum' gefunden wird - nicht der
     erste Treffer in Listenreihenfolge gewinnt, sondern der längste Match.
-    Gibt "" zurück, wenn kein bekannter Stadtteil gefunden wird."""
+    Match läuft an Wortgrenzen (\\b), damit z.B. "Zentrum" nicht fälschlich
+    in "Zentrumsnahe" gefunden wird. Gibt "" zurück, wenn kein bekannter
+    Stadtteil gefunden wird."""
     for name in sorted(LEIPZIG_STADTTEILE, key=len, reverse=True):
-        if name in text:
+        if re.search(rf"\b{re.escape(name)}\b", text):
             return name
     return ""

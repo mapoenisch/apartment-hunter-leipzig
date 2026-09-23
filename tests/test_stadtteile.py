@@ -17,6 +17,12 @@ def test_gibt_leerstring_zurueck_wenn_nichts_gefunden():
     assert finde_stadtteil("Wohnung in einer anderen Stadt") == ""
 
 
+def test_matcht_nicht_als_teilstring_in_laengerem_wort():
+    """Regressionstest: "Zentrum" darf nicht in "Zentrumsnahe" gefunden werden
+    (z.B. Kleinanzeigen-Titel wie "Zentrumsnahe 2-Zimmer-Wohnung")."""
+    assert finde_stadtteil("Zentrumsnahe 2-Zimmer-Wohnung mit Balkon") == ""
+
+
 def test_liste_enthaelt_alle_63_stadtteile():
     assert len(LEIPZIG_STADTTEILE) == 63
     assert "Connewitz" in LEIPZIG_STADTTEILE
