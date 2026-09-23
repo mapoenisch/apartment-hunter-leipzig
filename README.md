@@ -27,6 +27,31 @@ Einmalig nach `pip install -r requirements.txt` nötig – lädt einen headless 
 3. **Bekannte Einschränkung:** Der Mail-Parser (`adapters/kleinanzeigen_mail.py`, Funktion `_parse_alert_mail`) basiert auf einer nicht an einer echten Mail verifizierten Struktur. Sobald die erste echte Suchauftrag-Benachrichtigung eintrifft, prüfe den tatsächlichen HTML-Aufbau (z.B. "Nachricht als Quelltext anzeigen" im Mail-Client) und passe die Funktion bei Bedarf an.
 4. **Bekannte Einschränkung:** Kleinanzeigen-Inserate zeigen nur einen einzigen Preis ohne Trennung nach kalt/warm – der Adapter behandelt diesen Preis konservativ als Warmmiete (siehe Kommentar in `adapters/kleinanzeigen_mail.py`), was bei Anzeigen mit reiner Kaltmiete-Angabe zu fälschlich ausgeschlossenen Treffern führen kann.
 
+## Setup: Follow-up-Tracking & Kalender-Integration
+
+`track.py` legt Besichtigungstermine automatisch in Apple Calendar (iCloud) an,
+lokal über AppleScript – kein Cloud-Login nötig. Beim ersten Aufruf mit `--termin`
+fragt macOS einmalig nach Zugriff auf die Calendar-App (Systemeinstellungen →
+Datenschutz & Sicherheit → Kalender); diese Berechtigung muss erteilt werden,
+sonst schlägt die Terminerstellung fehl. Termine landen in einem eigenen
+Kalender namens „Wohnungssuche", der beim ersten Termin automatisch angelegt wird.
+
+Status setzen (ohne Termin):
+
+```bash
+python track.py <listing_id> beworben
+```
+
+Status setzen und Besichtigungstermin anlegen:
+
+```bash
+python track.py <listing_id> besichtigung --termin "28.09.2026 17:00"
+```
+
+Erlaubte Statuswerte: `beworben`, `besichtigung`, `abgesagt`, `zugesagt`.
+Die `<listing_id>` steht in der ersten Spalte des Dashboards bzw. lässt sich
+über die SQLite-DB (`data/apartment_hunter.db`, Tabelle `listings`) nachschlagen.
+
 ## Bekannte Einschränkung: Immowelt
 
 Immowelts Detailseiten (`/expose/...`) sind durch einen DataDome-Bot-Schutz gesperrt (HTTP 403, live verifiziert am 2026-09-23 – gleiche Kategorie Sperre wie ImmoScout24). Der Adapter liest deshalb nur Daten aus der Trefferliste: Nebenkosten/Kaution stehen nicht zur Verfügung, und die angezeigte Kaltmiete wird konservativ als Warmmiete-Proxy fürs Hard-Gate verwendet (siehe Kommentar in `adapters/immowelt.py`). Dadurch geht kein echter Treffer verloren, aber Inserate mit hohen Nebenkosten können knapp über der 650€-Grenze liegen und müssen manuell aussortiert werden.
@@ -46,8 +71,8 @@ der neuen Treffer und etwaiger Fehler pro Quelle.
 python -m pytest
 ```
 
-## Aktueller Stand (Plan 1 + 2 von 3)
+## Aktueller Stand (Plan 1–3 von 3)
 
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
-- ⏳ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
+- ✅ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
