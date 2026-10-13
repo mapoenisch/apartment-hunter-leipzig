@@ -4,6 +4,29 @@ Automatisierte Wohnungssuche in und um Leipzig. Siehe
 [docs/superpowers/specs/2026-09-22-apartment-hunter-design.md](docs/superpowers/specs/2026-09-22-apartment-hunter-design.md)
 für die vollständige Architektur-Entscheidung.
 
+## Cockpit (ApartmentHunter-App)
+
+Doppelklick auf **ApartmentHunter.app** auf dem Schreibtisch startet die lokale
+Weboberfläche (http://127.0.0.1:8766, nur Python-Standardbibliothek) und öffnet sie
+im Browser. Ohne App: `venv/bin/python cockpit.py`. App neu bauen: `starter/baue_app.sh`.
+
+Seiten:
+
+- **Dashboard** – Begrüßung mit Vornamen aus dem Profil, Stand des letzten Suchlaufs,
+  Kennzahlen (neue Wohnungen, Anfragen, bevorstehende Besichtigungen), Status-Übersicht,
+  Schnellstart der Wohnungssuche
+- **Wohnungen finden** – Quellen an/aus, Sucheinstellungen (Stadt/PLZ/Ortsteile, Zimmer,
+  Kalt-/Warmmiete von–bis, Verfügbarkeit, WBS ja/nein/egal), Suchlauf mit Live-Protokoll.
+  Die Einstellungen (`data/sucheinstellungen.json`) wirken in `run.py`: unpassende Inserate
+  werden aussortiert, „Warmmiete bis“ ersetzt die Obergrenze aus `kriterien.yaml`.
+- **Suchergebnisse** – sortier-/filterbare Tabelle, Status ändern, „Anfrage“ öffnet einen
+  Entwurf in Apple Mail (Text aus der Mail-Vorlage im Profil)
+- **Follow-up** – eigene Termine, Kopie des Apple-Kalenders „Wohnungssuche“, Import von
+  PDF/PNG/JPG/EML (Texterkennung über Apples Vision-Framework) mit Auslesen von Adresse,
+  Datum, Uhrzeit, Kontakt, Telefon, E-Mail und Wohnungsdetails → Termin in DB + Kalender
+- **Profil & Unterlagen** – persönliche Daten, Uploads je Kategorie, Bewerbungsmappe
+  (Deckblatt + Dokumente als ein PDF, braucht Chrome und `brew install poppler`)
+
 ## Setup
 
 ```bash

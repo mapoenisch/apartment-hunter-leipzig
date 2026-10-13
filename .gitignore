@@ -15,3 +15,11 @@ config/local_*.yaml
 # Generiertes Dashboard (wird bei jedem Lauf neu gebaut)
 dashboard/index.html
 data/*.log
+
+# Cockpit: persönliche Daten, Uploads, Importe, Caches
+data/*.json
+data/unterlagen/
+data/mappen/
+data/importe/
+data/.ocr
+.playwright-mcp/
