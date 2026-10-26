@@ -134,7 +134,7 @@ function beobachteLauf() {
 }
 
 /* ---------- Router ---------- */
-const VIEWS = { dashboard: renderDashboard, finden: renderFinden, ergebnisse: renderErgebnisse, followup: renderFollowup, profil: renderProfil };
+const VIEWS = { dashboard: renderDashboard, finden: renderFinden, ergebnisse: renderErgebnisse, followup: renderFollowup, verlauf: renderVerlauf, profil: renderProfil };
 function route() {
   const name = (location.hash || "#dashboard").slice(1).split("?")[0];
   const view = VIEWS[name] ? name : "dashboard";
@@ -378,7 +378,7 @@ function mailDialog(id) {
    ================================================================ */
 async function renderFollowup() {
   setHeader("Follow-up", "Termine, Kalender „Wohnungssuche“ und Import gesendeter Mails/Exposés",
-    `<button class="btn" id="kal-sync">${ICON.refresh}Kalender aktualisieren</button><button class="btn btn-primary" id="neu-termin">${ICON.plus}Termin anlegen</button>`);
+    `<button class="btn" data-scan>${ICON.search}Postfach &amp; Ordner scannen</button><button class="btn" id="kal-sync">${ICON.refresh}Kalender aktualisieren</button><button class="btn btn-primary" id="neu-termin">${ICON.plus}Termin anlegen</button>`);
   const d = await api("/api/followup");
   state.followup = d;
   const n = new Date(), jetzt = new Date(n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
@@ -388,7 +388,7 @@ async function renderFollowup() {
   const terminZeile = (t) => `
     <div class="termin ${t.erledigt ? "erledigt" : ""}">${datumBox(t.start)}
       <div class="zeile-main"><div class="zeile-titel">${esc(t.titel)}</div>
-      <div class="zeile-meta">${fmtDatum(t.start)} · <span class="chip">${esc(t.art)}</span>${t.adresse ? " · " + esc(t.adresse) : ""}${t.kontakt ? " · " + esc(t.kontakt) : ""}${t.telefon ? " · " + esc(t.telefon) : ""}${t.email ? ` · <a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ""}${t.im_kalender ? ' · <span class="chip info">im Kalender</span>' : ""}</div></div>
+      <div class="zeile-meta">${fmtDatum(t.start)} · <span class="chip">${esc(t.art)}</span>${t.adresse ? " · " + esc(t.adresse) : ""}${t.kontakt ? " · " + esc(t.kontakt) : ""}${t.telefon ? " · " + esc(t.telefon) : ""}${t.email ? ` · <a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ""}${t.im_kalender ? ' · <span class="chip info">im Kalender</span>' : ""}${t.quelle_ref ? ' · <span class="chip">aus Scan</span>' : ""}</div>${t.notizen && t.quelle_ref ? `<div class="small muted">${esc(t.notizen.slice(0, 220))}</div>` : ""}</div>
       ${t.quelle_datei ? `<button class="icon-btn" data-oeffnen="${esc(t.quelle_datei)}" title="Importierte Datei öffnen">${ICON.doc}</button>` : ""}
       <button class="btn btn-sm" data-erledigt="${t.id}" data-wert="${t.erledigt ? 0 : 1}">${t.erledigt ? "wieder offen" : "erledigt"}</button>
       <button class="icon-btn" data-termin-loeschen="${t.id}" title="Aus der Liste entfernen (Kalender bleibt unverändert)">${ICON.trash}</button>
@@ -418,6 +418,7 @@ async function renderFollowup() {
           : k.stand ? '<div class="leer">Keine Termine im Zeitraum.</div>' : ""}</div>
       </div>
     </div>`;
+  $$("[data-scan]").forEach((b) => b.addEventListener("click", () => starteScan(7)));
   $("#kal-sync").addEventListener("click", async (ev) => {
     ev.target.disabled = true;
     if (await sicher(() => api("/api/kalender/aktualisieren", {}), "Kalender-Kopie aktualisiert")) renderFollowup();
@@ -485,6 +486,129 @@ async function terminDialog(imp) {
       if (r) { state.followup = null; d.close(); ladeBadges(); }
     });
   });
+}
+
+
+/* ================================================================
+   VERLAUF (Gmail- und Ordner-Scan, Historie je Wohnung)
+   ================================================================ */
+const PHASE = {
+  inserat: { label: "Inserat", chip: "" }, anfrage: { label: "Anfrage", chip: "info" },
+  besichtigung: { label: "Besichtigung", chip: "warn" }, unterlagen: { label: "Unterlagen", chip: "neu" },
+  absage: { label: "Absage", chip: "bad" }, sonstiges: { label: "Sonstiges", chip: "" },
+};
+const PHASEN_ABLAUF = ["inserat", "anfrage", "besichtigung", "unterlagen", "absage"];
+const RICHTUNG = { eingang: "↓ Eingang", ausgang: "↑ Ausgang", datei: "Datei" };
+const chipPhase = (p) => `<span class="chip ${PHASE[p]?.chip ?? ""}">${esc(PHASE[p]?.label ?? p)}</span>`;
+const kurzDatum = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }); };
+const mieteText = (m) => !m ? "–" : /kalt/.test(m) ? `${esc(m.replace(/\s*\(kalt\)/, ""))} € kalt` : `${esc(m)} €`;
+
+async function starteScan(tage = 7) {
+  const r = await sicher(() => api("/api/historie/scan", { tage }), `Scan gestartet – Gmail und Ordner der letzten ${tage} Tage werden durchsucht`);
+  if (r) beobachteScan();
+}
+function scanText(sc) {
+  if (sc.laeuft) return `<span class="spinner" style="display:inline-block;vertical-align:middle"></span> ${esc(sc.schritt || "läuft …")}`;
+  if (sc.fehler) return `<span class="chip bad">Fehler</span> ${esc(sc.fehler)}`;
+  if (sc.ergebnis) {
+    const e = sc.ergebnis;
+    return `Letzter Scan ${fmtDatum(sc.ende)}: ${e.ereignisse} Fundstellen, ${e.neue_termine} neue Termine/Fristen im Follow-up` +
+      (e.fehler.length ? `<div class="hinweis warn" style="margin-top:8px">${e.fehler.map(esc).join("<br>")}</div>` : "");
+  }
+  return "Noch kein Scan in dieser Sitzung – die gespeicherte Historie wird unten angezeigt.";
+}
+function beobachteScan() {
+  clearInterval(state.scanTimer);
+  const tick = async () => {
+    const d = await api("/api/historie").catch(() => null);
+    if (!d) return;
+    const el = $("#scan-status");
+    if (el) el.innerHTML = scanText(d.scan);
+    $$("[data-scan]").forEach((b) => (b.disabled = d.scan.laeuft));
+    if (!d.scan.laeuft) {
+      clearInterval(state.scanTimer);
+      if (d.scan.fehler) toast(d.scan.fehler, true);
+      else if (d.scan.ergebnis) toast(`Scan fertig: ${d.scan.ergebnis.ereignisse} Fundstellen, ${d.scan.ergebnis.neue_termine} neue Termine`, d.scan.ergebnis.fehler.length > 0);
+      await ladeBadges();
+      if (["#verlauf", "#followup"].includes(location.hash)) route();
+    }
+  };
+  tick();
+  state.scanTimer = setInterval(tick, 2500);
+}
+
+async function renderVerlauf() {
+  setHeader("Verlauf", "Gmail und Ordner „Wohnungssuche 2026“ – von der Anfrage bis zur Absage",
+    `<select id="scan-tage" title="Zeitraum"><option value="7">letzte 7 Tage</option><option value="14">letzte 14 Tage</option><option value="30">letzte 30 Tage</option></select>
+     <button class="btn btn-primary" data-scan>${ICON.search}Postfach &amp; Ordner durchsuchen</button>`);
+  const d = await api("/api/historie");
+  state.verlauf = d.vorgaenge;
+  const f = state.vFilter ??= { q: "", stand: "", allgemein: false };
+  $("#view").innerHTML = `
+    <div class="card"><div id="scan-status" class="small">${scanText(d.scan)}</div>
+      <p class="small muted" style="margin:8px 0 0">Durchsucht Gmail (Eingang &amp; Ausgang, nur lesend) und neue PDFs, Word-Dokumente, RTF und Bilder im Ordner „Wohnungssuche 2026“.
+      Zukünftige Besichtigungen und Fristen landen automatisch im Follow-up.</p></div>
+    <div class="filterbar">
+      <input type="search" id="v-q" placeholder="Adresse, Vermietung, Absagegrund …" value="${esc(f.q)}">
+      <select id="v-stand"><option value="">alle Stände</option>${Object.entries(PHASE).map(([k, p]) => `<option value="${k}" ${f.stand === k ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select>
+      <label class="toggle"><input type="checkbox" id="v-allg" ${f.allgemein ? "checked" : ""}>auch allgemeine Unterlagen</label>
+      <span class="muted small" id="v-anzahl"></span>
+    </div>
+    <div class="tabelle-wrap"><table class="tabelle verlauf"><thead><tr>
+      <th>Stand</th><th>Wohnung</th><th class="zahl">Miete</th><th>WBS</th><th class="zahl">Zi.</th><th class="zahl">m²</th>
+      <th>Vermietung</th><th>Verlauf</th><th>Absagegrund</th><th>Sonstiges</th></tr></thead><tbody id="v-body"></tbody></table></div>`;
+  $("#scan-tage").addEventListener("change", (e) => { state.scanTage = +e.target.value; });
+  $("#scan-tage").value = state.scanTage || 7;
+  $$("[data-scan]").forEach((b) => { b.disabled = d.scan.laeuft; b.addEventListener("click", () => starteScan(+$("#scan-tage").value)); });
+  $("#v-q").addEventListener("input", (e) => { f.q = e.target.value; zeichneVerlauf(); });
+  $("#v-stand").addEventListener("change", (e) => { f.stand = e.target.value; zeichneVerlauf(); });
+  $("#v-allg").addEventListener("change", (e) => { f.allgemein = e.target.checked; zeichneVerlauf(); });
+  $("#v-body").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-v]"); if (tr) verlaufDialog(+tr.dataset.v); });
+  zeichneVerlauf();
+  if (d.scan.laeuft) beobachteScan();
+}
+function verlaufSchritte(v) {
+  const erste = {};
+  for (const e of v.ereignisse) if (!erste[e.phase]) erste[e.phase] = e.datum;
+  const teile = PHASEN_ABLAUF.filter((p) => erste[p]).map((p) => `<span class="chip ${PHASE[p].chip}" title="${esc(PHASE[p].label)}">${esc(PHASE[p].label)} ${kurzDatum(erste[p])}</span>`);
+  return teile.join('<span class="pfeil">›</span>') || chipPhase("sonstiges");
+}
+function zeichneVerlauf() {
+  const f = state.vFilter, q = f.q.toLowerCase();
+  const rows = state.verlauf.map((v, i) => [v, i]).filter(([v]) =>
+    (f.allgemein || !v.allgemein) && (!f.stand || v.stand === f.stand) &&
+    (!q || `${v.adresse} ${v.vermieter} ${v.absagegrund} ${v.sonstiges.join(" ")}`.toLowerCase().includes(q)));
+  $("#v-anzahl").textContent = `${rows.length} Vorgänge`;
+  $("#v-body").innerHTML = rows.length ? rows.map(([v, i]) => `
+    <tr data-v="${i}" class="klick ${v.allgemein ? "aus" : ""}">
+      <td>${chipPhase(v.stand)}</td>
+      <td class="titel">${esc(v.adresse || "Adresse unbekannt")}<div class="small muted">${v.ereignisse.length} Fundstelle${v.ereignisse.length === 1 ? "" : "n"} · zuletzt ${fmtDatum(v.letzte_aktivitaet, false)}</div></td>
+      <td class="zahl">${mieteText(v.miete)}</td>
+      <td>${v.wbs === "ja" ? '<span class="chip warn">WBS</span>' : v.wbs === "nein" ? "nein" : "–"}</td>
+      <td class="zahl">${esc(v.zimmer || "–")}</td><td class="zahl">${esc(v.flaeche || "–")}</td>
+      <td>${esc(v.vermieter || "–")}</td>
+      <td class="schritte">${verlaufSchritte(v)}</td>
+      <td class="small">${esc(v.absagegrund || "–")}</td>
+      <td class="small">${v.sonstiges.length ? v.sonstiges.map(esc).join("<br>") : "–"}</td>
+    </tr>`).join("") : '<tr><td colspan="10" class="leer">Noch nichts gefunden – „Postfach &amp; Ordner durchsuchen“ klicken.</td></tr>';
+}
+function verlaufDialog(i) {
+  const v = state.verlauf[i];
+  dialog(`
+    <div class="dialog-body">
+      <h2>${esc(v.adresse || "Adresse unbekannt")}</h2>
+      <p class="small muted" style="margin:0">${esc(v.vermieter || "")} ${v.listing_id ? `· Suchergebnis Nr. ${v.listing_id}` : ""}</p>
+      <div class="tl">${v.ereignisse.map((e) => `
+        <div class="tl-eintrag">
+          <div class="tl-kopf">${chipPhase(e.phase)} <b>${esc(e.betreff || "(ohne Betreff)")}</b></div>
+          <div class="small muted">${fmtDatum(e.datum)} · ${RICHTUNG[e.richtung] || ""}${e.gegenueber ? " · " + esc(e.gegenueber) : ""}${e.quelle === "gmail" ? " · Gmail" : ""}</div>
+          ${e.absagegrund ? `<div class="small"><b>Grund:</b> ${esc(e.absagegrund)}</div>` : ""}
+          ${e.aufgabe ? `<div class="small"><b>Aufgabe:</b> ${esc(e.aufgabe)}</div>` : ""}
+          ${e.anhaenge ? `<div class="small muted">Anhang: ${esc(e.anhaenge)}</div>` : ""}
+          ${e.auszug ? `<div class="small muted">${esc(e.auszug)}${e.auszug.length >= 600 ? " …" : ""}</div>` : ""}
+        </div>`).join("")}</div>
+    </div>
+    <div class="dialog-foot"><button class="btn" data-schliessen>Schließen</button></div>`);
 }
 
 /* ================================================================

@@ -4,6 +4,7 @@ ApartmentHunter Cockpit – lokale Weboberfläche für die Wohnungssuche.
 
 Seiten: Dashboard, Wohnungen finden (Suchlauf + Sucheinstellungen),
 Suchergebnisse, Follow-up (Termine, Kalender „Wohnungssuche“, Import),
+Verlauf (Gmail- und Ordner-Scan der letzten Tage, Historie je Wohnung),
 Profil & Unterlagen (inkl. Bewerbungsmappe).
 
 Start:  venv/bin/python cockpit.py      (oder Desktop-App „ApartmentHunter“)
@@ -29,6 +30,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import followup
+import historie
 import profil
 import suche
 from dashboard.generator import build_dashboard
@@ -163,6 +165,12 @@ def followup_api() -> dict:
             "arten": list(followup.ARTEN)}
 
 
+def historie_api() -> dict:
+    with get_connection() as conn:
+        daten = historie.vorgaenge(conn)
+    return {**daten, "scan": historie.scan_status()}
+
+
 def _bytes_aus(daten: dict) -> bytes:
     inhalt = daten.get("inhalt") or ""
     if "," in inhalt[:100]:
@@ -227,6 +235,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "ortsteile": suche.LEIPZIG_STADTTEILE})
             if pfad == "/api/followup":
                 return self._json(followup_api())
+            if pfad == "/api/historie":
+                return self._json(historie_api())
             if pfad == "/api/profil":
                 return self._json({"profil": profil.lade_profil(), **profil.unterlagen(),
                                    "mappen": sorted((str(p.relative_to(BASIS)) for p in profil.MAPPEN_DIR.glob("*.pdf")),
@@ -277,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
             if pfad == "/api/termin/aendern":
                 with get_connection() as conn:
                     return self._json(followup.termin_aendern(conn, daten))
+            if pfad == "/api/historie/scan":
+                return self._json(historie.starte_scan(max(1, min(int(daten.get("tage") or 7), 90))))
             if pfad == "/api/profil":
                 return self._json(profil.speichere_profil(daten))
             if pfad == "/api/unterlagen/upload":

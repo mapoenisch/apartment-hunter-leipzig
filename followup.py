@@ -54,6 +54,8 @@ MONATE = {
 
 def init(conn) -> None:
     conn.execute(SCHEMA)
+    if "quelle_ref" not in [r[1] for r in conn.execute("PRAGMA table_info(termine)")]:
+        conn.execute("ALTER TABLE termine ADD COLUMN quelle_ref TEXT")  # Herkunft automatisch übernommener Termine
 
 
 # ------------------------------------------------------------

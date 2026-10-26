@@ -38,3 +38,17 @@ table.tabelle { width: 100%; border-collapse: collapse; font-size: 13px; }
 .unt-datei .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log { white-space: pre-wrap; font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--surface-2); border-radius: 10px; padding: 12px; max-height: 280px; overflow: auto; border: 1px solid var(--line); }
 @media (max-width: 1000px) { .kpis { grid-template-columns: 1fr; } }
+
+/* Verlauf */
+.tabelle tr.klick { cursor: pointer; }
+.tabelle.verlauf td { vertical-align: top; }
+.tabelle.verlauf .titel { min-width: 210px; }
+.tabelle .schritte { white-space: nowrap; }
+.tabelle .schritte .chip { margin: 1px 0; }
+.pfeil { color: var(--muted); margin: 0 4px; }
+.tl { display: grid; gap: 0; margin-top: 12px; border-left: 2px solid var(--line); margin-left: 6px; }
+.tl-eintrag { padding: 4px 0 14px 16px; position: relative; display: grid; gap: 3px; }
+.tl-eintrag::before { content: ""; position: absolute; left: -6px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.tl-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filterbar .toggle { font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.tabelle.verlauf td.small { min-width: 190px; max-width: 280px; }
