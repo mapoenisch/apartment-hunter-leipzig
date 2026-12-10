@@ -382,13 +382,15 @@ async function renderFollowup() {
   const d = await api("/api/followup");
   state.followup = d;
   const n = new Date(), jetzt = new Date(n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-  const kommend = d.termine.filter((t) => t.start >= jetzt && !t.erledigt);
-  const vergangen = d.termine.filter((t) => t.start < jetzt || t.erledigt).reverse();
+  // Fristen ohne Uhrzeit (ganztags) sind bis zum Tagesende fällig, nicht nur bis 09:00.
+  const istKommend = (t) => !t.erledigt && (t.start >= jetzt || (t.ganztags && t.start.slice(0, 10) === jetzt.slice(0, 10)));
+  const kommend = d.termine.filter(istKommend);
+  const vergangen = d.termine.filter((t) => !istKommend(t)).reverse();
   const k = d.kalender;
   const terminZeile = (t) => `
     <div class="termin ${t.erledigt ? "erledigt" : ""}">${datumBox(t.start)}
       <div class="zeile-main"><div class="zeile-titel">${esc(t.titel)}</div>
-      <div class="zeile-meta">${fmtDatum(t.start)} · <span class="chip">${esc(t.art)}</span>${t.adresse ? " · " + esc(t.adresse) : ""}${t.kontakt ? " · " + esc(t.kontakt) : ""}${t.telefon ? " · " + esc(t.telefon) : ""}${t.email ? ` · <a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ""}${t.im_kalender ? ' · <span class="chip info">im Kalender</span>' : ""}${t.quelle_ref ? ' · <span class="chip">aus Scan</span>' : ""}</div>${t.notizen && t.quelle_ref ? `<div class="small muted">${esc(t.notizen.slice(0, 220))}</div>` : ""}</div>
+      <div class="zeile-meta">${fmtDatum(t.start, !t.ganztags)}${t.ganztags ? " (ganztags)" : ""} · <span class="chip">${esc(t.art)}</span>${t.adresse ? " · " + esc(t.adresse) : ""}${t.kontakt ? " · " + esc(t.kontakt) : ""}${t.telefon ? " · " + esc(t.telefon) : ""}${t.email ? ` · <a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ""}${t.im_kalender ? ' · <span class="chip info">im Kalender</span>' : ""}${t.quelle_ref ? ' · <span class="chip">aus Scan</span>' : ""}</div>${t.notizen && t.quelle_ref ? `<div class="small muted">${esc(t.notizen.slice(0, 220))}</div>` : ""}</div>
       ${t.quelle_datei ? `<button class="icon-btn" data-oeffnen="${esc(t.quelle_datei)}" title="Importierte Datei öffnen">${ICON.doc}</button>` : ""}
       <button class="btn btn-sm" data-erledigt="${t.id}" data-wert="${t.erledigt ? 0 : 1}">${t.erledigt ? "wieder offen" : "erledigt"}</button>
       <button class="icon-btn" data-termin-loeschen="${t.id}" title="Aus der Liste entfernen (Kalender bleibt unverändert)">${ICON.trash}</button>

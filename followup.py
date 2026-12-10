@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS termine (
     quelle_datei TEXT,
     im_kalender INTEGER NOT NULL DEFAULT 0,
     erledigt INTEGER NOT NULL DEFAULT 0,
+    ganztags INTEGER NOT NULL DEFAULT 0,
     erstellt_am TEXT NOT NULL
 );
 """
@@ -55,8 +56,13 @@ MONATE = {
 
 def init(conn) -> None:
     conn.execute(SCHEMA)
-    if "quelle_ref" not in [r[1] for r in conn.execute("PRAGMA table_info(termine)")]:
+    spalten = [r[1] for r in conn.execute("PRAGMA table_info(termine)")]
+    if "quelle_ref" not in spalten:
         conn.execute("ALTER TABLE termine ADD COLUMN quelle_ref TEXT")  # Herkunft automatisch übernommener Termine
+    if "ganztags" not in spalten:
+        conn.execute("ALTER TABLE termine ADD COLUMN ganztags INTEGER NOT NULL DEFAULT 0")  # Frist ohne Uhrzeit
+        # Bestehende Fristen ohne Uhrzeit (immer 09:00) gelten für den ganzen Tag.
+        conn.execute("UPDATE termine SET ganztags = 1 WHERE notizen LIKE '%Uhrzeit nicht angegeben%'")
 
 
 # ------------------------------------------------------------
@@ -70,6 +76,16 @@ def termine(conn) -> list[dict]:
            LEFT JOIN listings l ON l.id = t.listing_id ORDER BY t.start"""
     ).fetchall()
     return [dict(z) for z in zeilen]
+
+
+def ist_kommend(termin: dict, jetzt: str | None = None) -> bool:
+    """Offener Termin, der noch nicht vorbei ist. Fristen ohne Uhrzeit (ganztags) laufen bis Tagesende."""
+    if termin["erledigt"]:
+        return False
+    jetzt = jetzt or datetime.now().isoformat(timespec="minutes")
+    if termin["start"] >= jetzt:
+        return True
+    return bool(termin.get("ganztags")) and termin["start"][:10] == jetzt[:10]
 
 
 def _parse_start(wert: str) -> datetime:

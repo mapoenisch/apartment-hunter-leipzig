@@ -118,6 +118,14 @@ def test_termin_kalenderfehler_speichert_nichts(tmp_path):
         assert followup.termine(conn) == []
 
 
+def test_ganztags_frist_bleibt_am_faelligkeitstag_kommend(tmp_path):
+    basis = {"titel": "Frist", "art": "unterlagen", "erledigt": 0, "start": "2026-12-10T09:00"}
+    assert followup.ist_kommend({**basis, "ganztags": 1}, "2026-12-10T12:00")
+    assert not followup.ist_kommend({**basis, "ganztags": 1}, "2026-12-11T08:00")
+    assert not followup.ist_kommend({**basis, "ganztags": 0}, "2026-12-10T09:01")
+    assert followup.ist_kommend({**basis, "ganztags": 1, "erledigt": 1}, "2026-12-10T08:00") is False
+
+
 def test_mail_link_nutzt_vorlage(monkeypatch):
     monkeypatch.setattr(profil, "lade_profil", lambda: {**profil.PROFIL_STANDARD, "vorname": "die nutzende Person", "nachname": "P"})
     link = unquote(profil.mail_link({"title": "2-Raum", "address": "Musterstr. 1", "link": "https://x.de"}))

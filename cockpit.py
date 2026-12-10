@@ -141,7 +141,7 @@ def uebersicht_api() -> dict:
         termine = followup.termine(conn)
         top = [_listing_dict(r) for r in conn.execute(
             "SELECT * FROM listings WHERE status = 'neu' ORDER BY score DESC LIMIT 5")]
-    kommend = [t for t in termine if t["start"] >= jetzt and not t["erledigt"]]
+    kommend = [t for t in termine if followup.ist_kommend(t, jetzt)]
     kalender = followup.kalender_kopie()
     kal_kommend = [e for e in kalender["events"] if e["start"] >= jetzt]
     return {
