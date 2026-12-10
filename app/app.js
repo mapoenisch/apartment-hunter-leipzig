@@ -7,12 +7,12 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const STATUS = {
-  neu: { label: "neu", chip: "neu", farbe: "#0f8a7e" },
-  beworben: { label: "angefragt", chip: "info", farbe: "#2b7fff" },
-  besichtigung: { label: "Besichtigung", chip: "warn", farbe: "#d98a00" },
-  zugesagt: { label: "zugesagt", chip: "ok", farbe: "#12a26b" },
-  abgesagt: { label: "abgesagt", chip: "bad", farbe: "#e0445a" },
-  aussortiert: { label: "aussortiert", chip: "", farbe: "#a3a7bd" },
+  neu: { label: "neu", chip: "neu", farbe: "#b08a4a" },
+  beworben: { label: "angefragt", chip: "info", farbe: "#4a6b7a" },
+  besichtigung: { label: "Besichtigung", chip: "warn", farbe: "#a06a2c" },
+  zugesagt: { label: "zugesagt", chip: "ok", farbe: "#3e6b4f" },
+  abgesagt: { label: "abgesagt", chip: "bad", farbe: "#a2452f" },
+  aussortiert: { label: "aussortiert", chip: "", farbe: "#9a9083" },
 };
 const QUELLE_LABEL = { vlw_eg: "VLW eG", bgl: "BGL", lwb: "LWB", immowelt: "Immowelt", kleinanzeigen: "Kleinanzeigen" };
 const ICON = {

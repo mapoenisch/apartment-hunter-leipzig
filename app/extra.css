@@ -52,3 +52,141 @@ table.tabelle { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tl-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .filterbar .toggle { font-size: 13px; display: flex; gap: 6px; align-items: center; }
 .tabelle.verlauf td.small { min-width: 190px; max-width: 280px; }
+
+/* =====================================================================
+   Haus & Hof – Materialwelt: Kalkputz, Waldgrün, Messing, Altbau-Wärme
+   ===================================================================== */
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/source-serif-4-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/source-serif-4-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* --- Grundton --- */
+body { background-image: radial-gradient(1100px 500px at 85% -10%, color-mix(in srgb, var(--accent-2) 7%, transparent), transparent 70%); background-repeat: no-repeat; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.015em; }
+.muted { color: var(--muted); }
+
+/* --- Rahmen: Sidebar --- */
+.sidebar { background: var(--surface); border-right: 1px solid var(--line); padding: 22px 14px; }
+.brand { padding: 0 6px 18px; }
+.brand-logo { background: var(--accent); color: var(--bg); border-radius: 11px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-2) 35%, transparent), 0 4px 12px rgba(31,61,51,.18); }
+.brand-logo svg { stroke: currentColor; }
+.brand-name { font-family: var(--font-display); font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
+.brand-sub { font-size: 12.5px; letter-spacing: .02em; }
+.nav-label { color: var(--accent-2); font-size: 11px; letter-spacing: .14em; font-weight: 650; padding: 16px 10px 6px; }
+.nav-badge { font-size: 11.5px; }
+.nav a { border-radius: 10px; font-size: 13.5px; font-weight: 480; padding: 8px 10px; }
+.nav a:hover { background: var(--surface-2); }
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 550; }
+.nav a.active svg { color: var(--accent); }
+.nav a svg { color: var(--muted); }
+.nav-badge { background: var(--accent); color: var(--bg); }
+.nav-badge.warn { background: var(--accent-2); color: #2a2420; }
+.sidebar-foot { border-top: 1px solid var(--line); }
+.lauf-info { font-size: 11.5px; }
+
+/* --- Kopfzeile --- */
+.main { padding: 28px 34px 64px; }
+.topbar { padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.topbar h1 { font-size: 30px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.topbar p { font-size: 12.5px; margin-top: 4px; }
+
+/* --- Karten --- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.card h2 { font-size: 18px; font-weight: 500; }
+.card-head { margin-bottom: 12px; }
+
+/* --- Kennzahlen --- */
+.kpi-icon { border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.kpi-zahl { font-family: var(--font-display); font-size: 28px; font-weight: 500; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.kpi-label { font-size: 12px; }
+
+/* --- Hero --- */
+.hero { background: color-mix(in srgb, var(--accent) 88%, #000); border-radius: 18px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-2) 28%, transparent), var(--shadow); }
+.hero h2 { color: #f3eee6; font-size: 24px; }
+.hero p { color: color-mix(in srgb, #f3eee6 82%, transparent); }
+.hero .btn { background: #f3eee6; border-color: #f3eee6; color: #1f3d33; }
+.hero .btn:hover { background: #fff; }
+
+/* --- Schaltflächen --- */
+.btn { border-radius: 9px; font-weight: 550; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-soft { background: var(--accent-soft); color: var(--accent); }
+.btn:hover { border-color: var(--accent); }
+.icon-btn { border-radius: 9px; }
+
+/* --- Chips & Wertmarken --- */
+.chip { border-radius: 99px; font-size: 11px; letter-spacing: .02em; padding: 3px 10px; font-weight: 600; }
+.score { border-radius: 50%; font-family: var(--font-display); font-size: 17px; font-weight: 500; }
+
+/* --- Formulare --- */
+input, select, textarea { border-radius: 9px; background: var(--surface); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+label.feld { font-size: 12px; }
+
+/* --- Listen & Tabellen --- */
+.zeile { border-radius: 12px; }
+.zeile:hover { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+.zeile-titel { font-weight: 600; }
+.tabelle-wrap { border-radius: 12px; }
+.tabelle th { font-size: 11px; letter-spacing: .12em; color: var(--muted); background: var(--surface-2); font-weight: 650; padding: 10px 14px; }
+.tabelle td { padding: 11px 14px; }
+.tabelle tr:hover td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.tabelle .titel { font-weight: 550; }
+.score-mini { border-radius: 8px; font-family: var(--font-display); font-size: 14px; font-weight: 500; }
+
+/* --- Dialog, Toast, Hinweise --- */
+.dialog { border-radius: 18px; background: var(--surface); }
+.dialog::backdrop { background: rgba(18,23,19,.5); backdrop-filter: blur(3px); }
+.toast { background: var(--accent); color: var(--bg); border-radius: 12px; }
+.toast.fehler { background: var(--bad); color: var(--bg); }
+.hinweis { border-radius: 12px; }
+
+/* --- Kleinteile --- */
+.datum-box { background: var(--accent-soft); color: var(--accent); border-radius: 11px; }
+.datum-box.kal { background: var(--warn-soft); color: var(--warn); }
+.termin { border-radius: 12px; }
+.avatar { background: var(--accent); color: var(--bg); border-radius: 12px; font-family: var(--font-display); font-weight: 500; }
+.tag { background: var(--accent-soft); color: var(--accent); }
+.tags { border-radius: 10px; }
+.segment { border-radius: 9px; }
+.segment button.an { background: var(--accent-soft); color: var(--accent); }
+.tabs { border-bottom: 1px solid var(--line); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.dropzone { border-radius: 14px; border-color: var(--line-strong); }
+.dropzone:hover, .dropzone.aktiv { background: var(--accent-soft); color: var(--accent); }
+.log, pre.log { border-radius: 10px; font-family: var(--mono); }
+.spinner { border-color: var(--accent-soft); border-top-color: var(--accent); }
+.effekt { border-radius: 6px; font-size: 11px; }
+.vz { border-radius: 12px; }
+.dialog-body { padding: 24px; }
+
