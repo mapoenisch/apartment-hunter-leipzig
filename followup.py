@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import email
 import json
+import os
 import re
 import subprocess
 from datetime import datetime, timedelta
@@ -300,11 +301,25 @@ def _betrag(text: str, *woerter: str) -> str:
     return ""
 
 
-def extrahiere(text: str) -> dict:
+def extrahiere(text: str, eigene_email: str = "") -> dict:
     """Liest Adresse, Datum/Uhrzeit, Kontaktdaten und Wohnungsdetails aus
     dem Text einer Mail oder eines Exposés. Alles ist ein Vorschlag – die
     Oberfläche zeigt fehlende Felder zum Nachtragen an."""
-    emails = list(dict.fromkeys(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)))
+    eigene = {e.strip().lower() for e in (eigene_email, os.environ.get("APARTMENT_HUNTER_EMAIL", "")) if e and e.strip()}
+    alle_emails = list(dict.fromkeys(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)))
+    from_m = re.search(r"^From:\s*(.+)$", text, re.M | re.I)
+    to_m = re.search(r"^To:\s*(.+)$", text, re.M | re.I)
+    from_emails = re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", from_m.group(1)) if from_m else []
+    to_emails = re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", to_m.group(1)) if to_m else []
+    if eigene and any(e.lower() in eigene for e in from_emails):
+        kandidaten = to_emails + alle_emails
+    elif from_emails:
+        kandidaten = from_emails + alle_emails
+    else:
+        kandidaten = alle_emails
+    kandidaten = list(dict.fromkeys(kandidaten))
+    fremde = [e for e in kandidaten if e.lower() not in eigene]
+    emails = fremde or kandidaten
     telefone = []
     for m in re.finditer(r"(?:\+49|0)[\d][\d \-/()]{5,}\d", text):
         nummer = re.sub(r"\s+", " ", m.group(0)).strip()
@@ -377,9 +392,10 @@ def extrahiere(text: str) -> dict:
 
 
 def importiere(conn, name: str, inhalt: bytes) -> dict:
+    from profil import lade_profil
     pfad = speichere_import(name, inhalt)
     text = text_aus_datei(pfad)
-    daten = extrahiere(text)
+    daten = extrahiere(text, eigene_email=lade_profil().get("email", ""))
     # passende Wohnung aus der Datenbank vorschlagen (gleiche Straße)
     vorschlag = None
     strasse = re.sub(r"\s*\d.*$", "", daten["adresse"].split(",")[0]).strip()

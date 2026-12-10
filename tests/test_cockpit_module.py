@@ -123,3 +123,19 @@ def test_mail_link_nutzt_vorlage(monkeypatch):
     link = unquote(profil.mail_link({"title": "2-Raum", "address": "Musterstr. 1", "link": "https://x.de"}))
     assert link.startswith("mailto:?subject=Mietanfrage: 2-Raum")
     assert "Musterstr. 1" in link and "die nutzende Person P" in link and "https://x.de" in link
+
+
+def test_import_waehlt_gegenpartei_bei_gesendeter_eml(tmp_path, monkeypatch):
+    monkeypatch.setattr(followup, "IMPORT_DIR", tmp_path)
+    monkeypatch.setattr(profil, "lade_profil", lambda: {**profil.PROFIL_STANDARD, "email": "ich@example.com"})
+    eml = (
+        b"From: Ich <ich@example.com>\r\n"
+        b"To: Vermieter <vermieter@lwb.de>\r\n"
+        b"Subject: Besichtigung Haselstr. 10\r\n"
+        b"\r\n"
+        b"Wir sehen uns am 20.12.2099 um 14:30 Uhr.\r\n"
+    )
+    with get_connection(db_path=tmp_path / "t.db") as conn:
+        res = followup.importiere(conn, "gesendet.eml", eml)
+        assert res["felder"]["emails"][0] == "vermieter@lwb.de"
+        assert "ich@example.com" not in res["felder"]["emails"]

@@ -513,14 +513,35 @@ def _stornierte_termine_erledigen(conn, absagen: list[dict]) -> int:
     return erledigt
 
 
+def _gleiche_identitaet(conn, ereignis: dict, zeile) -> bool:
+    """Prüft für adresslose Termine, ob beide aus demselben Thread bzw. vom selben Kontakt stammen."""
+    gruppe = ereignis.get("gruppe") or ""
+    if gruppe and zeile["quelle_ref"]:
+        src_ref = zeile["quelle_ref"].split("|", 1)[0]
+        src = conn.execute("SELECT gruppe FROM verlauf WHERE ref = ?", (src_ref,)).fetchone()
+        if src and src["gruppe"]:
+            return src["gruppe"] == gruppe
+    mail = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", ereignis.get("gegenueber") or "")
+    if mail and zeile["email"]:
+        return zeile["email"].strip().lower() == mail.group(0).lower()
+    vermieter = (ereignis.get("vermieter") or "").strip().lower()
+    if vermieter and zeile["kontakt"]:
+        return zeile["kontakt"].strip().lower() == vermieter
+    return False
+
+
 def _termin_uebernehmen(conn, ereignis: dict, t: dict, karte: dict | None = None) -> int:
     ref = f"{ereignis['ref']}|{t['start']}|{t['art']}"
     if conn.execute("SELECT 1 FROM termine WHERE quelle_ref = ?", (ref,)).fetchone():
         return 0
     strasse = _norm_adresse(ereignis["adresse"])
-    for z in conn.execute("SELECT adresse FROM termine WHERE start = ? AND art = ?", (t["start"], t["art"])):
-        if not strasse or _norm_adresse(z["adresse"] or "") == strasse:
-            return 0  # gleicher Termin wurde schon von Hand/Import angelegt
+    for z in conn.execute("SELECT adresse, kontakt, email, quelle_ref FROM termine WHERE start = ? AND art = ?",
+                          (t["start"], t["art"])):
+        if strasse:
+            if _norm_adresse(z["adresse"] or "") == strasse:
+                return 0  # gleicher Termin wurde schon von Hand/Import angelegt
+        elif _gleiche_identitaet(conn, ereignis, z):
+            return 0
     wohnung = ereignis["adresse"] or ereignis["vermieter"] or ereignis["betreff"]
     titel = f"{'Besichtigung' if t['art'] == 'besichtigung' else 'Frist'}: {wohnung}"[:120]
     hinweis = "" if t["uhrzeit_bekannt"] else "Uhrzeit nicht angegeben – bitte prüfen. "
