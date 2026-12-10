@@ -35,7 +35,7 @@ STANDARD = {
     "kalt_min": None,
     "kalt_max": None,
     "warm_min": None,
-    "warm_max": 650,
+    "warm_max": None,
     "verfuegbar_ab": "",
     "wbs": "egal",  # "egal" | "ja" (nur WBS-Wohnungen) | "nein" (keine WBS-Wohnungen)
     "quellen": {name: True for name in QUELLEN},

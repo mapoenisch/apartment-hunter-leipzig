@@ -23,3 +23,11 @@ data/mappen/
 data/importe/
 data/.ocr
 .playwright-mcp/
+
+# Private Laufzeitdaten und Zugangsdaten
+data/
+.env
+.env.*
+!.env.example
+*.pem
+*.key

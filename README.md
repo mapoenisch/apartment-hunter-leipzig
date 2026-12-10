@@ -1,8 +1,6 @@
 # Apartment Hunter Leipzig
 
-Automatisierte Wohnungssuche in und um Leipzig. Siehe
-[docs/superpowers/specs/2026-09-22-apartment-hunter-design.md](docs/superpowers/specs/2026-09-22-apartment-hunter-design.md)
-für die vollständige Architektur-Entscheidung.
+Automatisierte lokale Wohnungssuche in und um Leipzig.
 
 ## Cockpit (ApartmentHunter-App)
 
@@ -106,3 +104,20 @@ python -m pytest
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
 - ✅ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
+
+## Datenschutz und eigene Konfiguration
+
+Persönliche Daten bleiben lokal: `data/`, `.env` und lokale Konfigurationen
+werden nicht versioniert. Die Scoring-Kriterien sind neutrale Beispielwerte.
+Eigene Kriterien können in `config/local_kriterien.yaml` gespeichert werden.
+
+Für den optionalen Gmail-Verlauf vor dem Start setzen:
+
+```bash
+export APARTMENT_HUNTER_EMAIL="suchende@example.com"
+export APARTMENT_HUNTER_GMAIL_SERVER="mcp__gmail"
+export APARTMENT_HUNTER_ORDNER="$HOME/Wohnungssuche"
+```
+
+Der Servername muss zur eigenen Gmail-Connector-Konfiguration passen.
+Der macOS-Starter fragt nach dem lokalen Projektordner.
