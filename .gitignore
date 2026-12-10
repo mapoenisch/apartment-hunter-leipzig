@@ -15,3 +15,11 @@ config/local_*.yaml
 # Generiertes Dashboard (wird bei jedem Lauf neu gebaut)
 dashboard/index.html
 data/*.log
+
+# Private Laufzeitdaten und Zugangsdaten
+data/
+.env
+.env.*
+!.env.example
+*.pem
+*.key

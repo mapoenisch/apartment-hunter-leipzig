@@ -28,7 +28,11 @@ STANDARD_ADAPTER = [
 
 
 def _lade_yaml(name: str) -> dict:
-    with open(SCORING_DIR / name, encoding="utf-8") as f:
+    pfad = SCORING_DIR / name
+    lokal = PROJEKT_ROOT / "config" / "local_kriterien.yaml"
+    if name == "kriterien.yaml" and lokal.exists():
+        pfad = lokal
+    with open(pfad, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 

@@ -1,8 +1,6 @@
 # Apartment Hunter Leipzig
 
-Automatisierte Wohnungssuche in und um Leipzig. Siehe
-[docs/superpowers/specs/2026-09-22-apartment-hunter-design.md](docs/superpowers/specs/2026-09-22-apartment-hunter-design.md)
-für die vollständige Architektur-Entscheidung.
+Automatisierte lokale Wohnungssuche in und um Leipzig.
 
 ## Setup
 
@@ -83,3 +81,9 @@ python -m pytest
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
 - ✅ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
+
+## Eigene Konfiguration und Datenschutz
+
+Die Scoring-Kriterien sind neutrale Beispielwerte. Persönliche Kriterien können
+in `config/local_kriterien.yaml` gespeichert werden. Lokale Daten, Zugangsdaten
+und Umgebungsdateien sind vom Git ausgeschlossen.
