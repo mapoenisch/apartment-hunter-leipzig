@@ -228,7 +228,7 @@ async function renderFinden() {
         <div class="card">
           <div class="card-head"><h2>Sucheinstellungen</h2></div>
           <form id="such-form" class="form-grid">
-            <label class="feld">Stadt<input name="stadt" value="${esc(e.stadt)}"></label>
+            <label class="feld">Stadt <span class="small muted">(nur Leipzig)</span><input name="stadt" value="${esc(e.stadt)}" readonly title="Die Suche ist aktuell auf Leipzig beschränkt"></label>
             <label class="feld">PLZ (mehrere mit Komma)<input name="plz" value="${esc(e.plz.join(", "))}" placeholder="z. B. 04277, 04229"></label>
             <div class="feld voll">Anzahl Zimmer<div class="von-bis"><input name="zimmer_min" inputmode="decimal" placeholder="von" value="${v(e.zimmer_min)}"><span>–</span><input name="zimmer_max" inputmode="decimal" placeholder="bis" value="${v(e.zimmer_max)}"></div></div>
             <div class="feld">Kaltmiete (€)<div class="von-bis"><input name="kalt_min" inputmode="decimal" placeholder="von" value="${v(e.kalt_min)}"><span>–</span><input name="kalt_max" inputmode="decimal" placeholder="bis" value="${v(e.kalt_max)}"></div></div>

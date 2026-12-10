@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from urllib.parse import unquote
 
@@ -53,6 +54,17 @@ def test_speichern_und_laden(tmp_path):
     suche.speichere({**suche.STANDARD, "plz": "04277, 04229", "warm_max": "700"}, pfad)
     geladen = suche.lade(pfad)
     assert geladen["plz"] == ["04229", "04277"] and geladen["warm_max"] == 700
+
+
+def test_pruefe_lehnt_andere_stadt_ab():
+    with pytest.raises(ValueError, match="nur Leipzig"):
+        suche.pruefe({**suche.STANDARD, "stadt": "Dresden"})
+
+
+def test_lade_begrenzt_stadt_auf_unterstuetzte_stadt(tmp_path):
+    pfad = tmp_path / "s.json"
+    pfad.write_text(json.dumps({**suche.STANDARD, "stadt": "Dresden"}, ensure_ascii=False), encoding="utf-8")
+    assert suche.lade(pfad)["stadt"] == "Leipzig"
 
 
 def test_extrahiere_liest_kerndaten():

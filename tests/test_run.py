@@ -2,7 +2,7 @@ from datetime import datetime
 
 from models import Listing
 from run import run
-from storage.db import get_connection
+from storage.db import get_connection, set_listing_status
 
 
 class FakeAdapter:
@@ -143,6 +143,28 @@ def test_run_ueberschreibt_manuell_gesetzten_status_nicht(tmp_path):
         ).fetchone()
 
     assert row["status"] == "beworben"
+
+
+def test_run_behaelt_manuell_aussortiertes_listing(tmp_path):
+    db_path = tmp_path / "test.db"
+    dashboard_path = tmp_path / "index.html"
+
+    run(adapters=[("fake", FakeAdapter())], db_path=db_path, dashboard_output=dashboard_path)
+    with get_connection(db_path) as conn:
+        listing_id = conn.execute("SELECT id FROM listings").fetchone()["id"]
+        set_listing_status(conn, listing_id, "aussortiert")
+
+    run(adapters=[("fake", FakeAdapter())], db_path=db_path, dashboard_output=dashboard_path)
+
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT status, status_quelle, score_details FROM listings WHERE id = ?",
+            (listing_id,),
+        ).fetchone()
+
+    assert row["status"] == "aussortiert"
+    assert row["status_quelle"] == "manuell"
+    assert "Manuell aussortiert" in row["score_details"]
 
 
 def test_run_aussortierte_listing_wird_bei_preissenkung_neu_bewertet(tmp_path):
