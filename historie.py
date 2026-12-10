@@ -550,10 +550,10 @@ def _termin_uebernehmen(conn, ereignis: dict, t: dict, karte: dict | None = None
     mail = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", ereignis["gegenueber"])
     conn.execute(
         """INSERT INTO termine (listing_id, titel, start, dauer_min, art, adresse, kontakt, email, notizen,
-           im_kalender, erstellt_am, quelle_ref) VALUES (?, ?, ?, 30, ?, ?, ?, ?, ?, 0, ?, ?)""",
+           im_kalender, ganztags, erstellt_am, quelle_ref) VALUES (?, ?, ?, 30, ?, ?, ?, ?, ?, 0, ?, ?, ?)""",
         (listing_id, titel, t["start"], t["art"], ereignis["adresse"], ereignis["vermieter"],
          mail.group(0) if mail else "", f"{hinweis}Automatisch aus {ereignis['quelle']} übernommen: {t['kontext'][:240]}",
-         datetime.now().isoformat(timespec="seconds"), ref))
+         int(not t["uhrzeit_bekannt"]), datetime.now().isoformat(timespec="seconds"), ref))
     return 1
 
 
@@ -658,7 +658,7 @@ def vorgaenge(conn) -> dict:
             flaeche = flaeche or (f"{row['groesse_m2']:.0f}" if row["groesse_m2"] else "")
             wbs = wbs or ("ja" if row["wbs_pflicht"] else "")
         refs = {e["ref"] for e in evs}
-        offen = [t for t in termine if t["start"] >= jetzt and not t["erledigt"]
+        offen = [t for t in termine if followup.ist_kommend(t, jetzt)
                  and t["quelle_ref"].split("|")[0] in refs]
         absage = next((e for e in reversed(evs) if e["phase"] == "absage"), None)
         aufgaben = [e["aufgabe"] for e in evs if e["aufgabe"]][-1:]

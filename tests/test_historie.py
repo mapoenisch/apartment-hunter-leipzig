@@ -179,6 +179,27 @@ def test_spaetere_absage_erledigt_vorher_importierten_termin(tmp_path):
         assert stand["Haselstr. 99"] == 0
 
 
+def test_frist_ohne_uhrzeit_wird_ganztags_gespeichert(tmp_path):
+    with get_connection(tmp_path / "t.db") as conn:
+        ereignis, termine = historie.baue_ereignis(
+            ref="gmail:g1", quelle="gmail", gruppe="thr:T1",
+            datum=datetime(2026, 12, 1, 9, 0), richtung="eingang",
+            betreff="Unterlagen Haselstr. 10",
+            text="Bitte Unterlagen bis zum 10.12.2026 einreichen.",
+            gegenueber="LWB <info@lwb.de>", vermieter="LWB")
+        assert termine[0]["uhrzeit_bekannt"] is False
+        historie.speichere(conn, [(ereignis, termine)])
+        row = conn.execute("SELECT ganztags FROM termine").fetchone()
+        assert row["ganztags"] == 1
+
+
+def test_zukunft_behaelt_frist_ohne_uhrzeit_am_faelligkeitstag():
+    # Am Fälligkeitstag um 12:00 ist die Frist (ohne Uhrzeit) noch nicht vorbei.
+    jetzt = datetime(2026, 12, 10, 12, 0)
+    treffer = historie.zukunft("Bitte Unterlagen bis zum 10.12.2026 einreichen.", jetzt, jetzt)
+    assert [(t["start"], t["uhrzeit_bekannt"]) for t in treffer] == [("2026-12-10T09:00", False)]
+
+
 def test_adresslose_fristen_verschiedener_vermieter_bleiben_erhalten(tmp_path):
     with get_connection(tmp_path / "t.db") as conn:
         lwb_1 = historie.baue_ereignis(
