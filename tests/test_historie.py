@@ -177,3 +177,30 @@ def test_spaetere_absage_erledigt_vorher_importierten_termin(tmp_path):
         stand = {r["adresse"]: r["erledigt"] for r in conn.execute("SELECT adresse, erledigt FROM termine")}
         assert stand["Haselstr. 10"] == 1
         assert stand["Haselstr. 99"] == 0
+
+
+def test_adresslose_fristen_verschiedener_vermieter_bleiben_erhalten(tmp_path):
+    with get_connection(tmp_path / "t.db") as conn:
+        lwb_1 = historie.baue_ereignis(
+            ref="gmail:f1", quelle="gmail", gruppe="thr:LWB",
+            datum=datetime(2026, 10, 22, 9, 0), richtung="eingang",
+            betreff="Unterlagen nachreichen",
+            text="Bitte reichen Sie die Schufa bis zum 20.12.2099 ein.",
+            gegenueber="LWB <info@lwb.de>", vermieter="LWB", mit_adresse=False)
+        bgl_1 = historie.baue_ereignis(
+            ref="gmail:f2", quelle="gmail", gruppe="thr:BGL",
+            datum=datetime(2026, 10, 22, 10, 0), richtung="eingang",
+            betreff="Unterlagen nachreichen",
+            text="Bitte reichen Sie die Unterlagen bis zum 20.12.2099 ein.",
+            gegenueber="BGL <info@bgl.de>", vermieter="BGL", mit_adresse=False)
+        lwb_dup = historie.baue_ereignis(
+            ref="gmail:f3", quelle="gmail", gruppe="thr:LWB",
+            datum=datetime(2026, 10, 22, 11, 0), richtung="eingang",
+            betreff="Erinnerung Unterlagen",
+            text="Bitte Schufa bis zum 20.12.2099 einreichen.",
+            gegenueber="LWB <info@lwb.de>", vermieter="LWB", mit_adresse=False)
+
+        res = historie.speichere(conn, [lwb_1, bgl_1, lwb_dup])
+        assert res["neue_termine"] == 2
+        kontakte = {r["email"] for r in conn.execute("SELECT email FROM termine")}
+        assert kontakte == {"info@lwb.de", "info@bgl.de"}
