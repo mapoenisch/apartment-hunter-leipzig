@@ -1,9 +1,9 @@
 """Sucheinstellungen des Cockpits (Stadt/PLZ/Ortsteile, Zimmer, Miete,
 Verfügbarkeit, WBS, aktive Quellen) und der passende Filter für run.py.
 
-Gespeichert in data/sucheinstellungen.json. Unbekannte Werte eines Inserats
-(z.B. keine Zimmerzahl) lassen es immer durch – ein Filter sortiert nur aus,
-was nachweislich nicht passt.
+Gespeichert in data/sucheinstellungen.json. Die Stadt ist aktuell auf Leipzig
+festgelegt. Unbekannte Werte eines Inserats (z.B. keine Zimmerzahl) lassen es
+immer durch – ein Filter sortiert nur aus, was nachweislich nicht passt.
 """
 
 from __future__ import annotations
@@ -26,8 +26,10 @@ QUELLEN = {
     "kleinanzeigen": "Kleinanzeigen (E-Mail-Suchauftrag)",
 }
 
+UNTERSTUETZTE_STADT = "Leipzig"
+
 STANDARD = {
-    "stadt": "Leipzig",
+    "stadt": UNTERSTUETZTE_STADT,
     "plz": [],
     "ortsteile": [],
     "zimmer_min": None,
@@ -55,6 +57,7 @@ def lade(pfad: Path = PFAD) -> dict:
             if key in gespeichert:
                 daten[key] = gespeichert[key]
         daten["quellen"] = {**STANDARD["quellen"], **(gespeichert.get("quellen") or {})}
+    daten["stadt"] = UNTERSTUETZTE_STADT
     return daten
 
 
@@ -69,7 +72,10 @@ def _zahl(wert):
 
 def pruefe(roh: dict) -> dict:
     daten = deepcopy(STANDARD)
-    daten["stadt"] = str(roh.get("stadt") or "").strip() or STANDARD["stadt"]
+    stadt = str(roh.get("stadt") or "").strip() or UNTERSTUETZTE_STADT
+    if stadt.lower() != UNTERSTUETZTE_STADT.lower():
+        raise ValueError(f"Aktuell wird nur {UNTERSTUETZTE_STADT} als Stadt unterstützt")
+    daten["stadt"] = UNTERSTUETZTE_STADT
     plz = roh.get("plz") or []
     if isinstance(plz, str):
         plz = re.split(r"[\s,;]+", plz)

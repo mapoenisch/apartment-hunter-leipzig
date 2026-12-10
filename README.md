@@ -13,8 +13,9 @@ Seiten:
 - **Dashboard** – Begrüßung mit Vornamen aus dem Profil, Stand des letzten Suchlaufs,
   Kennzahlen (neue Wohnungen, Anfragen, bevorstehende Besichtigungen), Status-Übersicht,
   Schnellstart der Wohnungssuche
-- **Wohnungen finden** – Quellen an/aus, Sucheinstellungen (Stadt/PLZ/Ortsteile, Zimmer,
-  Kalt-/Warmmiete von–bis, Verfügbarkeit, WBS ja/nein/egal), Suchlauf mit Live-Protokoll.
+- **Wohnungen finden** – Quellen an/aus, Sucheinstellungen (Stadt aktuell Leipzig,
+  PLZ/Ortsteile, Zimmer, Kalt-/Warmmiete von–bis, Verfügbarkeit, WBS ja/nein/egal),
+  Suchlauf mit Live-Protokoll.
   Die Einstellungen (`data/sucheinstellungen.json`) wirken in `run.py`: unpassende Inserate
   werden aussortiert, „Warmmiete bis“ ersetzt die Obergrenze aus `kriterien.yaml`.
 - **Suchergebnisse** – sortier-/filterbare Tabelle, Status ändern, „Anfrage“ öffnet einen

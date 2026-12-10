@@ -122,7 +122,8 @@ def termin_anlegen(conn, daten: dict, calendar_creator=create_event) -> dict:
     )
     if listing_id is not None and art == "besichtigung":
         conn.execute(
-            "UPDATE listings SET status = 'besichtigung' WHERE id = ? AND status NOT IN ('zugesagt', 'abgesagt')",
+            "UPDATE listings SET status = 'besichtigung', status_quelle = 'manuell' "
+            "WHERE id = ? AND status NOT IN ('zugesagt', 'abgesagt')",
             (listing_id,),
         )
     return {"ok": True, "id": cur.lastrowid, "im_kalender": im_kalender}

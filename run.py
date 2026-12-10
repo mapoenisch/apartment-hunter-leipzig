@@ -92,25 +92,37 @@ def run(
             try:
                 row_dict = dict(row)
                 row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
+                manuell_aussortiert = (
+                    row_dict["status"] == "aussortiert"
+                    and row_dict.get("status_quelle") == "manuell"
+                )
                 score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
                 if status != "aussortiert":
                     grund = suche.ausschlussgrund(row_dict, einstellungen)
                     if grund:
                         status = "aussortiert"
                         details = {**details, "ausschlussgrund": f"Sucheinstellung: {grund}"}
-                # Ein Hard-Gate-Ausschluss gewinnt immer. Greift das Gate nicht
-                # mehr, wird ein zuvor "aussortiert"-es Listing auf "neu"
-                # zurückgesetzt (es hat der Nutzer nie aktiv einen Status dafür
-                # vergeben); ein Listing mit einem echten, vom Nutzer gesetzten
-                # Status behält diesen, sofern es weiterhin nicht ausgeschlossen ist.
-                neuer_status = (
-                    "aussortiert"
-                    if status == "aussortiert"
-                    else ("neu" if row_dict["status"] == "aussortiert" else row_dict["status"])
-                )
+                # Ein automatischer Ausschluss gewinnt immer. Ein manuell
+                # gesetztes "aussortiert" bleibt auch dann erhalten, wenn der
+                # aktuelle Lauf keinen Ausschlussgrund mehr findet.
+                if status == "aussortiert":
+                    neuer_status = "aussortiert"
+                    status_quelle = "manuell" if manuell_aussortiert else "auto"
+                elif manuell_aussortiert:
+                    neuer_status = "aussortiert"
+                    status_quelle = "manuell"
+                    details = {**details, "ausschlussgrund": "Manuell aussortiert"}
+                elif row_dict["status"] == "aussortiert":
+                    neuer_status = "neu"
+                    status_quelle = None
+                else:
+                    neuer_status = row_dict["status"]
+                    status_quelle = None if neuer_status == "neu" else (
+                        row_dict.get("status_quelle") or "manuell"
+                    )
                 conn.execute(
-                    "UPDATE listings SET score = ?, score_details = ?, status = ? WHERE id = ?",
-                    (score, json.dumps(details), neuer_status, row["id"]),
+                    "UPDATE listings SET score = ?, score_details = ?, status = ?, status_quelle = ? WHERE id = ?",
+                    (score, json.dumps(details), neuer_status, status_quelle, row["id"]),
                 )
             except Exception as exc:
                 fehler.append(f"Scoring für Listing {row['id']} ({row['title']}): {exc}")
