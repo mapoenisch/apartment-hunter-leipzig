@@ -132,6 +132,7 @@ def test_set_listing_status_aktualisiert_status(tmp_path):
     with get_connection(db_path) as conn:
         row = get_listing_by_id(conn, listing_id)
     assert row["status"] == "beworben"
+    assert row["status_quelle"] == "manuell"
 
 
 def test_set_listing_status_liefert_false_bei_unbekannter_id(tmp_path):

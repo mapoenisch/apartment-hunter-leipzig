@@ -2,6 +2,30 @@
 
 Automatisierte lokale Wohnungssuche in und um Leipzig.
 
+## Cockpit (ApartmentHunter-App)
+
+Doppelklick auf **ApartmentHunter.app** auf dem Schreibtisch startet die lokale
+Weboberfläche (http://127.0.0.1:8766, nur Python-Standardbibliothek) und öffnet sie
+im Browser. Ohne App: `venv/bin/python cockpit.py`. App neu bauen: `starter/baue_app.sh`.
+
+Seiten:
+
+- **Dashboard** – Begrüßung mit Vornamen aus dem Profil, Stand des letzten Suchlaufs,
+  Kennzahlen (neue Wohnungen, Anfragen, bevorstehende Besichtigungen), Status-Übersicht,
+  Schnellstart der Wohnungssuche
+- **Wohnungen finden** – Quellen an/aus, Sucheinstellungen (Stadt aktuell Leipzig,
+  PLZ/Ortsteile, Zimmer, Kalt-/Warmmiete von–bis, Verfügbarkeit, WBS ja/nein/egal),
+  Suchlauf mit Live-Protokoll.
+  Die Einstellungen (`data/sucheinstellungen.json`) wirken in `run.py`: unpassende Inserate
+  werden aussortiert, „Warmmiete bis“ ersetzt die Obergrenze aus `kriterien.yaml`.
+- **Suchergebnisse** – sortier-/filterbare Tabelle, Status ändern, „Anfrage“ öffnet einen
+  Entwurf in Apple Mail (Text aus der Mail-Vorlage im Profil)
+- **Follow-up** – eigene Termine, Kopie des Apple-Kalenders „Wohnungssuche“, Import von
+  PDF/PNG/JPG/EML (Texterkennung über Apples Vision-Framework) mit Auslesen von Adresse,
+  Datum, Uhrzeit, Kontakt, Telefon, E-Mail und Wohnungsdetails → Termin in DB + Kalender
+- **Profil & Unterlagen** – persönliche Daten, Uploads je Kategorie, Bewerbungsmappe
+  (Deckblatt + Dokumente als ein PDF, braucht Chrome und `brew install poppler`)
+
 ## Setup
 
 ```bash
@@ -82,8 +106,19 @@ python -m pytest
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
 - ✅ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
 
-## Eigene Konfiguration und Datenschutz
+## Datenschutz und eigene Konfiguration
 
-Die Scoring-Kriterien sind neutrale Beispielwerte. Persönliche Kriterien können
-in `config/local_kriterien.yaml` gespeichert werden. Lokale Daten, Zugangsdaten
-und Umgebungsdateien sind vom Git ausgeschlossen.
+Persönliche Daten bleiben lokal: `data/`, `.env` und lokale Konfigurationen
+werden nicht versioniert. Die Scoring-Kriterien sind neutrale Beispielwerte.
+Eigene Kriterien können in `config/local_kriterien.yaml` gespeichert werden.
+
+Für den optionalen Gmail-Verlauf vor dem Start setzen:
+
+```bash
+export APARTMENT_HUNTER_EMAIL="suchende@example.com"
+export APARTMENT_HUNTER_GMAIL_SERVER="mcp__gmail"
+export APARTMENT_HUNTER_ORDNER="$HOME/Wohnungssuche"
+```
+
+Der Servername muss zur eigenen Gmail-Connector-Konfiguration passen.
+Der macOS-Starter fragt nach dem lokalen Projektordner.

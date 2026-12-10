@@ -36,4 +36,3 @@ Zugangsdaten (z. B. das Gmail-App-Passwort für den Kleinanzeigen-Adapter) gehö
 ## Abhängigkeiten
 
 Abhängigkeiten in `requirements.txt` werden über Dependabot überwacht.
-declined, etc.
