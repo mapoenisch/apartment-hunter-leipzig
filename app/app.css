@@ -1,39 +1,51 @@
 /* ApartmentHunter – helles (Layout aus JobScout), ruhiges App-Layout (angelehnt an Resumly) */
 :root {
-  --bg: #f5f6fb;
-  --surface: #ffffff;
-  --surface-2: #f8f8fd;
-  --line: #e7e8f1;
-  --text: #171a2c;
-  --muted: #6b7088;
-  --accent: #0f8a7e;
-  --accent-2: #14b8a6;
-  --accent-soft: #e2f5f2;
-  --ok: #12a26b;   --ok-soft: #e3f6ee;
-  --warn: #d98a00; --warn-soft: #fff4dc;
-  --bad: #e0445a;  --bad-soft: #fde8eb;
-  --info: #2b7fff; --info-soft: #e5efff;
-  --shadow: 0 1px 2px rgba(23,26,44,.04), 0 6px 24px rgba(23,26,44,.06);
+  color-scheme: light;
+  --bg: #f3eee6;
+  --surface: #faf7f1;
+  --surface-2: #ede6da;
+  --line: #e2d9cb;
+  --line-strong: #cbbfa9;
+  --text: #2a2420;
+  --muted: #786f63;
+  --accent: #1f3d33;
+  --accent-2: #b08a4a;
+  --accent-soft: #e3eae4;
+  --ok: #3e6b4f;   --ok-soft: #e1ede3;
+  --warn: #a06a2c; --warn-soft: #f3e7d3;
+  --bad: #a2452f;  --bad-soft: #f3e1db;
+  --info: #4a6b7a; --info-soft: #e2ebee;
+  --shadow: 0 1px 2px rgba(42,36,32,.05), 0 10px 30px rgba(42,36,32,.07);
   --radius: 14px;
-  --font: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font: "Hanken Grotesk", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Source Serif 4", Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1120; --surface: #171a2e; --surface-2: #1d2038; --line: #2a2e4a;
-    --text: #eceefb; --muted: #9a9fbd; --accent: #2dd4bf; --accent-2: #5eead4;
-    --accent-soft: #123a36; --ok-soft: #12342a; --warn-soft: #3a2d10;
-    --bad-soft: #3c1a22; --info-soft: #172a4d;
-    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.25);
+    color-scheme: dark;
+    --bg: #121713; --surface: #1a201b; --surface-2: #222a24; --line: #2c352d;
+    --line-strong: #465046;
+    --text: #ede6da; --muted: #a79d8d; --accent: #7fa893; --accent-2: #d2ae6b;
+    --accent-soft: #22302a; --ok: #8fbf9f; --ok-soft: #1e2f26; --warn: #d9a95e; --warn-soft: #33291a;
+    --bad: #dd8f76; --bad-soft: #33241f; --info: #94b8c4; --info-soft: #1e2a30;
+    --shadow: 0 1px 2px rgba(0,0,0,.35), 0 12px 34px rgba(0,0,0,.3);
   }
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent); color: #f3eee6; }
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
 a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a:hover { text-decoration: underline; text-underline-offset: 2px; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
+h1, h2, h3 { margin: 0; letter-spacing: -.01em; font-family: var(--font-display); font-weight: 500; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 

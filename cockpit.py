@@ -45,7 +45,8 @@ PYTHON = BASIS / "venv" / "bin" / "python"
 
 STATUSWERTE = ["neu", "beworben", "besichtigung", "zugesagt", "abgesagt", "aussortiert"]
 TYPEN = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png"}
+         ".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+         ".woff2": "font/woff2"}
 
 _lauf = {"prozess": None, "start": None}
 _lauf_lock = threading.Lock()
