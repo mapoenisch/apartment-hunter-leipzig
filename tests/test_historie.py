@@ -8,7 +8,8 @@ import pytest
 @pytest.fixture(autouse=True)
 def eigene_adresse(monkeypatch):
     monkeypatch.setattr(historie, "EIGENE_ADRESSE", "suchende@example.com")
-from storage.db import get_connection
+from models import Listing
+from storage.db import get_connection, upsert_listing
 
 JETZT = datetime(2026, 10, 26, 12, 0)
 
@@ -99,3 +100,50 @@ def test_ordner_scan_liest_neue_dateien_und_ueberspringt_bewerbungsmappe(tmp_pat
 
 def test_json_aus_antwort_toleriert_codeblock():
     assert historie._json_aus_antwort('```json\n[{"id": "1"}]\n```') == [{"id": "1"}]
+
+
+def test_absage_importiert_keinen_zukunftstermin():
+    ereignis, termine = historie.baue_ereignis(
+        ref="gmail:x", quelle="gmail", gruppe="thr:t", datum=JETZT, richtung="eingang",
+        betreff="Absage Haselstr. 10",
+        text="Leider müssen wir den Besichtigungstermin am 20.12.2099 um 14:30 Uhr absagen.",
+        gegenueber="LWB <info@lwb.de>", vermieter="LWB")
+    assert ereignis["phase"] == "absage"
+    assert termine == []
+
+
+def _listing(external_id, adresse):
+    return Listing(source="test", external_id=external_id, title=adresse, address=adresse,
+                   stadtteil="", kaltmiete=500.0, warmmiete=600.0, link="",
+                   vermietertyp="genossenschaft", gefunden_am=JETZT)
+
+
+def test_listing_karte_verlangt_hausnummer_und_markiert_mehrdeutig(tmp_path):
+    with get_connection(tmp_path / "t.db") as conn:
+        for external_id, adresse in (("1", "Haselstr. 10"), ("2", "Haselstr. 99")):
+            upsert_listing(conn, _listing(external_id, adresse))
+        karte = historie._listing_karte(conn)
+        assert karte[historie._norm_adresse("Haselstr. 10")]["address"] == "Haselstr. 10"
+        assert karte.get(historie._norm_adresse("Haselstr. 55")) is None
+        upsert_listing(conn, _listing("3", "Haselstr. 10"))
+        assert historie._listing_karte(conn)[historie._norm_adresse("Haselstr. 10")] is None
+
+
+def test_termin_uebernimmt_nur_exakte_adresszuordnung(tmp_path):
+    with get_connection(tmp_path / "t.db") as conn:
+        for external_id, adresse in (("1", "Haselstr. 10"), ("2", "Haselstr. 99")):
+            upsert_listing(conn, _listing(external_id, adresse))
+        historie.init(conn)
+
+        def uebernehmen(adresse, ref):
+            return historie._termin_uebernehmen(
+                conn, {"ref": ref, "quelle": "gmail", "adresse": adresse, "vermieter": "",
+                       "betreff": "x", "gegenueber": ""},
+                {"start": "2999-01-01T10:00", "art": "besichtigung",
+                 "uhrzeit_bekannt": True, "kontext": "Termin"})
+
+        assert uebernehmen("Haselstr. 10", "gmail:a") == 1
+        assert uebernehmen("Haselstr. 55", "gmail:b") == 1
+        zuordnung = {r["adresse"]: r["listing_id"] for r in conn.execute("SELECT adresse, listing_id FROM termine")}
+        assert zuordnung["Haselstr. 10"] is not None
+        assert zuordnung["Haselstr. 55"] is None

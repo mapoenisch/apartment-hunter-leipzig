@@ -104,6 +104,9 @@ PRIVAT_DOMAINS = {"gmail.com", "googlemail.com", "web.de", "gmx.de", "gmx.net", 
 BESICHT_KW = re.compile(r"besichtigung|besichtigungstermin|übergabe|termin|vor ort|kennenlern", re.I)
 FRIST_KW = re.compile(r"bis (?:zum|spätestens|einschließlich|zu)|spätestens|frist|einreichen|nachreichen|"
                       r"vorlegen|zusenden|rückmeldung|antwort|zurück(?:senden|schicken)", re.I)
+STORNO_RE = re.compile(
+    r"absag\w*|abgesagt|(?:fällt|faellt|fäll|faell)\s+aus|entfällt|entfaellt|storniert|"
+    r"nicht\s+statt|cancel\w*", re.I)
 MONATE = followup.MONATE
 DATUM_RE = re.compile(
     r"(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{4}|\d{2})(?!\d))?"
@@ -129,7 +132,7 @@ def _norm_adresse(adresse: str) -> str:
     a = adresse.split(",")[0].lower()
     a = re.sub(r"stra(?:ß|ss)e|str\.", "str", a)
     a = re.sub(r"[\s\-.]", "", a)
-    m = re.match(r"([^\d]+)(\d+)", a)
+    m = re.match(r"([^\d]+)(\d+[a-z]?)", a)
     return f"{m.group(1)}{m.group(2)}" if m else ""
 
 
@@ -252,6 +255,8 @@ def zukunft(text: str, referenz: datetime, jetzt: datetime | None = None) -> lis
         if art is None:
             continue
         kontext = satz
+        if STORNO_RE.search(satz):
+            continue
         zeit = ZEIT_RE.search(text[m.end(): bis]) or ZEIT_RE.search(text[von: m.start()])
         if zeit:
             std, minute = (zeit.group(1), zeit.group(2)) if zeit.group(1) else (zeit.group(3), "00")
@@ -438,8 +443,22 @@ def lese_ordner(tage: int, wurzel: Path = ORDNER, text_leser=_text_aus_datei) ->
 # Speichern, Zuordnen, Termine übernehmen
 # ------------------------------------------------------------
 
+def _listing_karte(conn) -> dict:
+    """Normalisierte Adresse (inkl. Hausnummer) → Listing-Zeile.
+    Mehrdeutige Adressen werden auf None gesetzt und bleiben unverknüpft."""
+    karte: dict[str, object] = {}
+    for row in conn.execute(
+            "SELECT id, address, warmmiete, kaltmiete, zimmer, groesse_m2, wbs_pflicht FROM listings"):
+        norm = _norm_adresse(row["address"] or "")
+        if not norm:
+            continue
+        karte[norm] = None if norm in karte else row
+    return karte
+
+
 def speichere(conn, ergebnisse: list[tuple[dict, list[dict]]]) -> dict:
     init(conn)
+    karte = _listing_karte(conn)
     jetzt = datetime.now().isoformat(timespec="seconds")
     neu_termine = 0
     for ereignis, termine in ergebnisse:
@@ -450,11 +469,11 @@ def speichere(conn, ergebnisse: list[tuple[dict, list[dict]]]) -> dict:
                :adresse, :miete, :zimmer, :flaeche, :wbs, :absagegrund, :aufgabe, :anhaenge, :auszug, :jetzt)""",
             {**ereignis, "jetzt": jetzt})
         for t in termine:
-            neu_termine += _termin_uebernehmen(conn, ereignis, t)
+            neu_termine += _termin_uebernehmen(conn, ereignis, t, karte)
     return {"ereignisse": len(ergebnisse), "neue_termine": neu_termine}
 
 
-def _termin_uebernehmen(conn, ereignis: dict, t: dict) -> int:
+def _termin_uebernehmen(conn, ereignis: dict, t: dict, karte: dict | None = None) -> int:
     ref = f"{ereignis['ref']}|{t['start']}|{t['art']}"
     if conn.execute("SELECT 1 FROM termine WHERE quelle_ref = ?", (ref,)).fetchone():
         return 0
@@ -465,12 +484,8 @@ def _termin_uebernehmen(conn, ereignis: dict, t: dict) -> int:
     wohnung = ereignis["adresse"] or ereignis["vermieter"] or ereignis["betreff"]
     titel = f"{'Besichtigung' if t['art'] == 'besichtigung' else 'Frist'}: {wohnung}"[:120]
     hinweis = "" if t["uhrzeit_bekannt"] else "Uhrzeit nicht angegeben – bitte prüfen. "
-    listing_id = None
-    if strasse:
-        stamm = re.sub(r"\d+$", "", strasse)[:12]
-        row = conn.execute("SELECT id FROM listings WHERE lower(replace(replace(address,' ',''),'-','')) LIKE ? "
-                           "ORDER BY id DESC LIMIT 1", (f"%{stamm}%",)).fetchone() if len(stamm) > 4 else None
-        listing_id = row["id"] if row else None
+    row = (karte if karte is not None else _listing_karte(conn)).get(strasse)
+    listing_id = row["id"] if row else None
     mail = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", ereignis["gegenueber"])
     conn.execute(
         """INSERT INTO termine (listing_id, titel, start, dauer_min, art, adresse, kontakt, email, notizen,
@@ -562,6 +577,7 @@ def vorgaenge(conn) -> dict:
         gruppen.setdefault(finde(i), []).append(e)
 
     termine = [dict(z) for z in conn.execute("SELECT * FROM termine WHERE quelle_ref IS NOT NULL")]
+    karte = _listing_karte(conn)
     jetzt = datetime.now().isoformat(timespec="minutes")
     ergebnis = []
     for evs in gruppen.values():
@@ -573,14 +589,7 @@ def vorgaenge(conn) -> dict:
             adresse = f"Allgemein – {evs[0]['gegenueber'] or 'Hauptordner'}"
         phasen = {e["phase"] for e in evs}
         stand = "absage" if "absage" in phasen else max(phasen, key=lambda p: PHASE_RANG[p] if p != "sonstiges" else -1)
-        row = None
-        if _norm_adresse(adresse):
-            stamm = re.sub(r"\d+$", "", _norm_adresse(adresse))
-            if len(stamm) > 4:
-                row = conn.execute(
-                    "SELECT id, address, warmmiete, kaltmiete, zimmer, groesse_m2, wbs_pflicht FROM listings "
-                    "WHERE lower(replace(replace(replace(address,' ',''),'-',''),'straße','str')) LIKE ? LIMIT 1",
-                    (f"%{stamm}%",)).fetchone()
+        row = karte.get(_norm_adresse(adresse))
         miete, zimmer, flaeche, wbs = erstes("miete"), erstes("zimmer"), erstes("flaeche"), erstes("wbs")
         if row:
             miete = miete or (f"{row['warmmiete']:.0f}" if row["warmmiete"] else f"{row['kaltmiete']:.0f} (kalt)" if row["kaltmiete"] else "")
