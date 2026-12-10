@@ -147,3 +147,33 @@ def test_termin_uebernimmt_nur_exakte_adresszuordnung(tmp_path):
         zuordnung = {r["adresse"]: r["listing_id"] for r in conn.execute("SELECT adresse, listing_id FROM termine")}
         assert zuordnung["Haselstr. 10"] is not None
         assert zuordnung["Haselstr. 55"] is None
+
+
+def test_spaetere_absage_erledigt_vorher_importierten_termin(tmp_path):
+    with get_connection(tmp_path / "t.db") as conn:
+        einladung = historie.baue_ereignis(
+            ref="gmail:inv1", quelle="gmail", gruppe="thr:T1",
+            datum=datetime(2026, 10, 22, 9, 0), richtung="eingang",
+            betreff="Besichtigung Haselstr. 10",
+            text="Besichtigungstermin am 20.12.2099 um 14:30 Uhr.",
+            gegenueber="LWB <info@lwb.de>", vermieter="LWB")
+        andere = historie.baue_ereignis(
+            ref="gmail:inv2", quelle="gmail", gruppe="thr:T2",
+            datum=datetime(2026, 10, 22, 10, 0), richtung="eingang",
+            betreff="Besichtigung Haselstr. 99",
+            text="Besichtigungstermin am 21.12.2099 um 11:00 Uhr.",
+            gegenueber="LWB <info@lwb.de>", vermieter="LWB")
+        assert historie.speichere(conn, [einladung, andere])["neue_termine"] == 2
+
+        absage = historie.baue_ereignis(
+            ref="gmail:abs1", quelle="gmail", gruppe="thr:T1",
+            datum=datetime(2026, 10, 25, 9, 0), richtung="eingang",
+            betreff="AW: Besichtigung Haselstr. 10",
+            text="Leider müssen wir den Besichtigungstermin am 20.12.2099 um 14:30 Uhr absagen.",
+            gegenueber="LWB <info@lwb.de>", vermieter="LWB")
+        assert absage[0]["phase"] == "absage" and absage[1] == []
+        historie.speichere(conn, [absage])
+
+        stand = {r["adresse"]: r["erledigt"] for r in conn.execute("SELECT adresse, erledigt FROM termine")}
+        assert stand["Haselstr. 10"] == 1
+        assert stand["Haselstr. 99"] == 0

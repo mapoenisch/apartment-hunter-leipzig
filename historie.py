@@ -461,6 +461,7 @@ def speichere(conn, ergebnisse: list[tuple[dict, list[dict]]]) -> dict:
     karte = _listing_karte(conn)
     jetzt = datetime.now().isoformat(timespec="seconds")
     neu_termine = 0
+    absagen = []
     for ereignis, termine in ergebnisse:
         conn.execute(
             """INSERT OR REPLACE INTO verlauf (ref, quelle, gruppe, datum, richtung, phase, betreff, gegenueber,
@@ -468,9 +469,48 @@ def speichere(conn, ergebnisse: list[tuple[dict, list[dict]]]) -> dict:
                VALUES (:ref, :quelle, :gruppe, :datum, :richtung, :phase, :betreff, :gegenueber, :vermieter,
                :adresse, :miete, :zimmer, :flaeche, :wbs, :absagegrund, :aufgabe, :anhaenge, :auszug, :jetzt)""",
             {**ereignis, "jetzt": jetzt})
+        if ereignis["phase"] == "absage":
+            absagen.append(ereignis)
         for t in termine:
             neu_termine += _termin_uebernehmen(conn, ereignis, t, karte)
+    _stornierte_termine_erledigen(conn, absagen)
     return {"ereignisse": len(ergebnisse), "neue_termine": neu_termine}
+
+
+def _stornierte_termine_erledigen(conn, absagen: list[dict]) -> int:
+    """Markiert offene importierte Termine als erledigt, wenn eine spätere Absage zum Vorgang vorliegt."""
+    if not absagen:
+        return 0
+    offen = conn.execute(
+        "SELECT id, adresse, quelle_ref, notizen FROM termine WHERE quelle_ref IS NOT NULL AND erledigt = 0"
+    ).fetchall()
+    if not offen:
+        return 0
+    quellen = {
+        r["ref"]: r
+        for r in conn.execute("SELECT ref, gruppe, adresse, datum FROM verlauf")
+    }
+    erledigt = 0
+    for t in offen:
+        ref = t["quelle_ref"].split("|", 1)[0]
+        src = quellen.get(ref)
+        if not src:
+            continue
+        src_adr = _norm_adresse(src["adresse"] or t["adresse"] or "")
+        for a in absagen:
+            if a["datum"] < src["datum"]:
+                continue
+            a_adr = _norm_adresse(a["adresse"] or "")
+            selbe_gruppe = bool(a["gruppe"] and src["gruppe"] == a["gruppe"])
+            selbe_adresse = bool(a_adr and src_adr == a_adr)
+            if selbe_gruppe or selbe_adresse:
+                notiz = t["notizen"] or ""
+                if "(Abgesagt laut Verlauf)" not in notiz:
+                    notiz = f"{notiz} (Abgesagt laut Verlauf)".strip()
+                conn.execute("UPDATE termine SET erledigt = 1, notizen = ? WHERE id = ?", (notiz, t["id"]))
+                erledigt += 1
+                break
+    return erledigt
 
 
 def _termin_uebernehmen(conn, ereignis: dict, t: dict, karte: dict | None = None) -> int:
