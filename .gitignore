@@ -16,6 +16,9 @@ config/local_*.yaml
 dashboard/index.html
 data/*.log
 
+# Cockpit: lokale Browser-Artefakte
+.playwright-mcp/
+
 # Private Laufzeitdaten und Zugangsdaten
 data/
 .env

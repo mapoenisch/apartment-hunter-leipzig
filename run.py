@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+import suche
+
 from adapters.bgl import BglAdapter
 from adapters.immowelt import ImmoweltAdapter
 from adapters.kleinanzeigen_mail import KleinanzeigenMailAdapter
@@ -36,13 +38,28 @@ def _lade_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 
+def _speichere_laufinfo(neue_treffer: int, fehler: list[str]) -> None:
+    info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer, "fehler": fehler}
+    pfad = PROJEKT_ROOT / "data" / "letzter_lauf.json"
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    pfad.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+
+
 def run(
     adapters: list[tuple[str, object]] | None = None,
     db_path: Path | None = None,
     dashboard_output: Path | None = None,
+    einstellungen: dict | None = None,
 ) -> dict:
-    adapters = adapters if adapters is not None else STANDARD_ADAPTER
+    # Echte Läufe (ohne übergebene Adapter) nutzen die im Cockpit gespeicherten
+    # Sucheinstellungen; Tests mit eigenen Adaptern die neutralen Standardwerte.
+    if einstellungen is None:
+        einstellungen = suche.lade() if adapters is None else suche.STANDARD
+    if adapters is None:
+        adapters = [(n, a) for n, a in STANDARD_ADAPTER if einstellungen["quellen"].get(n, True)]
     kriterien = _lade_yaml("kriterien.yaml")
+    if einstellungen.get("warm_max") is not None:
+        kriterien["mietobergrenze_warm"] = einstellungen["warm_max"]
     config = _lade_yaml("scoring_config.yaml")
 
     neue_treffer = 0
@@ -75,20 +92,37 @@ def run(
             try:
                 row_dict = dict(row)
                 row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
-                score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
-                # Ein Hard-Gate-Ausschluss gewinnt immer. Greift das Gate nicht
-                # mehr, wird ein zuvor "aussortiert"-es Listing auf "neu"
-                # zurückgesetzt (es hat der Nutzer nie aktiv einen Status dafür
-                # vergeben); ein Listing mit einem echten, vom Nutzer gesetzten
-                # Status behält diesen, sofern es weiterhin nicht ausgeschlossen ist.
-                neuer_status = (
-                    "aussortiert"
-                    if status == "aussortiert"
-                    else ("neu" if row_dict["status"] == "aussortiert" else row_dict["status"])
+                manuell_aussortiert = (
+                    row_dict["status"] == "aussortiert"
+                    and row_dict.get("status_quelle") == "manuell"
                 )
+                score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
+                if status != "aussortiert":
+                    grund = suche.ausschlussgrund(row_dict, einstellungen)
+                    if grund:
+                        status = "aussortiert"
+                        details = {**details, "ausschlussgrund": f"Sucheinstellung: {grund}"}
+                # Ein automatischer Ausschluss gewinnt immer. Ein manuell
+                # gesetztes "aussortiert" bleibt auch dann erhalten, wenn der
+                # aktuelle Lauf keinen Ausschlussgrund mehr findet.
+                if status == "aussortiert":
+                    neuer_status = "aussortiert"
+                    status_quelle = "manuell" if manuell_aussortiert else "auto"
+                elif manuell_aussortiert:
+                    neuer_status = "aussortiert"
+                    status_quelle = "manuell"
+                    details = {**details, "ausschlussgrund": "Manuell aussortiert"}
+                elif row_dict["status"] == "aussortiert":
+                    neuer_status = "neu"
+                    status_quelle = None
+                else:
+                    neuer_status = row_dict["status"]
+                    status_quelle = None if neuer_status == "neu" else (
+                        row_dict.get("status_quelle") or "manuell"
+                    )
                 conn.execute(
-                    "UPDATE listings SET score = ?, score_details = ?, status = ? WHERE id = ?",
-                    (score, json.dumps(details), neuer_status, row["id"]),
+                    "UPDATE listings SET score = ?, score_details = ?, status = ?, status_quelle = ? WHERE id = ?",
+                    (score, json.dumps(details), neuer_status, status_quelle, row["id"]),
                 )
             except Exception as exc:
                 fehler.append(f"Scoring für Listing {row['id']} ({row['title']}): {exc}")
@@ -98,6 +132,8 @@ def run(
 
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
+    if db_path is None:
+        _speichere_laufinfo(neue_treffer, fehler)
 
     print(f"Suchlauf abgeschlossen: {neue_treffer} neue Treffer.")
     if fehler:

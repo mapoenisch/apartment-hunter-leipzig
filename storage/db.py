@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS listings (
     link TEXT,
     gefunden_am TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'neu',
+    status_quelle TEXT,
     score REAL,
     score_details TEXT,
     UNIQUE(source, external_id)
@@ -43,6 +44,13 @@ def get_connection(db_path: Path = DEFAULT_DB_PATH):
     conn.row_factory = sqlite3.Row
     try:
         conn.execute(SCHEMA)
+        spalten = {row[1] for row in conn.execute("PRAGMA table_info(listings)")}
+        if "status_quelle" not in spalten:
+            conn.execute("ALTER TABLE listings ADD COLUMN status_quelle TEXT")
+            conn.execute(
+                "UPDATE listings SET status_quelle = 'manuell' "
+                "WHERE status IN ('beworben', 'besichtigung', 'zugesagt', 'abgesagt')"
+            )
         yield conn
         conn.commit()
     finally:
@@ -110,6 +118,11 @@ def get_listing_by_id(conn: sqlite3.Connection, listing_id: int) -> sqlite3.Row 
     return conn.execute("SELECT * FROM listings WHERE id = ?", (listing_id,)).fetchone()
 
 
-def set_listing_status(conn: sqlite3.Connection, listing_id: int, status: str) -> bool:
-    cursor = conn.execute("UPDATE listings SET status = ? WHERE id = ?", (status, listing_id))
+def set_listing_status(
+    conn: sqlite3.Connection, listing_id: int, status: str, status_quelle: str = "manuell"
+) -> bool:
+    cursor = conn.execute(
+        "UPDATE listings SET status = ?, status_quelle = ? WHERE id = ?",
+        (status, status_quelle, listing_id),
+    )
     return cursor.rowcount > 0
