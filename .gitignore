@@ -16,12 +16,7 @@ config/local_*.yaml
 dashboard/index.html
 data/*.log
 
-# Cockpit: persönliche Daten, Uploads, Importe, Caches
-data/*.json
-data/unterlagen/
-data/mappen/
-data/importe/
-data/.ocr
+# Cockpit: lokale Browser-Artefakte
 .playwright-mcp/
 
 # Private Laufzeitdaten und Zugangsdaten
