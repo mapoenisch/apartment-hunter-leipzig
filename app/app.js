@@ -621,6 +621,26 @@ const PROFIL_FELDER = [
   ["Haushalt & Wunsch", [["personen", "Personen im Haushalt"], ["haustiere", "Haustiere"], ["raucher", "Raucher"], ["einzug_ab", "Einzug ab"], ["aktueller_vermieter", "Aktueller Vermieter"]]],
   ["WBS", [["wbs_vorhanden", "WBS vorhanden (ja/nein)"], ["wbs_gueltig_bis", "WBS gültig bis"], ["wbs_raeume", "WBS-Räume"]]],
 ];
+function unterlagenHtml(kategorien, abgewaehlt = new Set()) {
+  return kategorien.map((k) => `<div class="unt-kat">
+    <div class="unt-kopf"><b>${esc(k.label)}</b><label class="btn btn-sm">${ICON.upload}Hochladen<input type="file" data-upload="${k.kategorie}" accept=".pdf,.png,.jpg,.jpeg" multiple hidden></label></div>
+    ${k.dateien.map((f) => `<div class="unt-datei"><input type="checkbox" data-mappe="${esc(f.pfad)}" ${abgewaehlt.has(f.pfad) ? "" : "checked"}><span class="name" title="${esc(f.name)}">${esc(f.name)}</span>
+      <button class="icon-btn" style="width:28px;height:28px" data-oeffnen="${esc(f.pfad)}" title="Öffnen">${ICON.ext}</button>
+      <button class="icon-btn" style="width:28px;height:28px" data-unt-loeschen="${esc(f.pfad)}" title="In den Papierkorb">${ICON.trash}</button></div>`).join("") || '<span class="small muted">noch keine Datei</span>'}
+  </div>`).join("");
+}
+function mappenHtml(mappen) {
+  return mappen.length ? `<div class="liste">${mappen.slice(0, 5).map((m) => `<div class="unt-datei"><span class="name">${esc(m.split("/").pop())}</span><button class="icon-btn" style="width:28px;height:28px" data-oeffnen="${esc(m)}">${ICON.ext}</button></div>`).join("")}</div>` : "";
+}
+async function refreshUnterlagen() {
+  const untEl = $("#unt-liste");
+  const mapEl = $("#mappen-liste");
+  if (!untEl && !mapEl) return renderProfil();
+  const abgewaehlt = new Set($$("[data-mappe]:not(:checked)").map((c) => c.dataset.mappe));
+  const d = await api("/api/profil");
+  if (untEl) untEl.innerHTML = unterlagenHtml(d.kategorien, abgewaehlt);
+  if (mapEl) mapEl.innerHTML = mappenHtml(d.mappen);
+}
 async function renderProfil() {
   setHeader("Profil & Unterlagen", "Zentrale Quelle für deine Daten – genutzt für Mail-Anfragen und die Bewerbungsmappe",
     `<button class="btn btn-primary" id="p-speichern">${ICON.save}Profil speichern</button>`);
@@ -642,19 +662,14 @@ async function renderProfil() {
         <div class="card">
           <div class="card-head"><h2>Unterlagen</h2></div>
           <p class="small muted" style="margin-top:-6px">PDF, PNG oder JPG je Kategorie hochladen. Häkchen = kommt in die Bewerbungsmappe.</p>
-          ${d.kategorien.map((k) => `<div class="unt-kat">
-            <div class="unt-kopf"><b>${esc(k.label)}</b><label class="btn btn-sm">${ICON.upload}Hochladen<input type="file" data-upload="${k.kategorie}" accept=".pdf,.png,.jpg,.jpeg" multiple hidden></label></div>
-            ${k.dateien.map((f) => `<div class="unt-datei"><input type="checkbox" data-mappe="${esc(f.pfad)}" checked><span class="name" title="${esc(f.name)}">${esc(f.name)}</span>
-              <button class="icon-btn" style="width:28px;height:28px" data-oeffnen="${esc(f.pfad)}" title="Öffnen">${ICON.ext}</button>
-              <button class="icon-btn" style="width:28px;height:28px" data-unt-loeschen="${esc(f.pfad)}" title="In den Papierkorb">${ICON.trash}</button></div>`).join("") || '<span class="small muted">noch keine Datei</span>'}
-          </div>`).join("")}
+          <div id="unt-liste">${unterlagenHtml(d.kategorien)}</div>
         </div>
         <div class="card">
           <div class="card-head"><h2>Bewerbungsmappe</h2></div>
           <label class="feld">Für Wohnung (optional, erscheint auf dem Deckblatt)<input id="mappe-wohnung" placeholder="z. B. Selliner Straße 1, Leipzig"></label>
           <button class="btn btn-primary btn-block" id="mappe-los" style="margin-top:12px">${ICON.doc}Mappe als PDF erstellen</button>
           <p class="small muted">Deckblatt mit Selbstauskunft-Kurzfassung + alle angehakten Dokumente in einem PDF.</p>
-          ${d.mappen.length ? `<div class="liste">${d.mappen.slice(0, 5).map((m) => `<div class="unt-datei"><span class="name">${esc(m.split("/").pop())}</span><button class="icon-btn" style="width:28px;height:28px" data-oeffnen="${esc(m)}">${ICON.ext}</button></div>`).join("")}</div>` : ""}
+          <div id="mappen-liste">${mappenHtml(d.mappen)}</div>
         </div>
       </div>
     </div>`;
@@ -662,18 +677,23 @@ async function renderProfil() {
     const daten = Object.fromEntries(new FormData($("#p-form")));
     if (await sicher(() => api("/api/profil", daten), "Profil gespeichert")) ladeBadges();
   });
-  $$("[data-upload]").forEach((inp) => inp.addEventListener("change", async () => {
+  $("#unt-liste").addEventListener("change", async (e) => {
+    const inp = e.target.closest("[data-upload]");
+    if (!inp) return;
     for (const datei of inp.files) {
       await sicher(async () => api("/api/unterlagen/upload", { kategorie: inp.dataset.upload, name: datei.name, inhalt: await dateiLesen(datei) }), `${datei.name} hochgeladen`);
     }
-    renderProfil();
-  }));
+    await refreshUnterlagen();
+  });
   $("#mappe-los").addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
     const dateien = $$("[data-mappe]:checked").map((c) => c.dataset.mappe);
-    ev.target.disabled = true;
-    ev.target.innerHTML = '<span class="spinner"></span> Mappe wird erstellt …';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Mappe wird erstellt …';
     const r = await sicher(() => api("/api/mappe", { dateien, wohnung: $("#mappe-wohnung").value }), "Bewerbungsmappe erstellt und geöffnet");
-    if (r) renderProfil(); else { ev.target.disabled = false; ev.target.innerHTML = `${ICON.doc}Mappe als PDF erstellen`; }
+    btn.disabled = false;
+    btn.innerHTML = `${ICON.doc}Mappe als PDF erstellen`;
+    if (r) await refreshUnterlagen();
   });
 }
 
@@ -697,7 +717,7 @@ document.addEventListener("click", async (e) => {
   } else if (ds.untLoeschen) {
     if (confirm("Datei in den Papierkorb legen?")) {
       await sicher(() => api("/api/unterlagen/loeschen", { pfad: ds.untLoeschen }), "In den Papierkorb gelegt");
-      renderProfil();
+      await refreshUnterlagen();
     }
   }
 });
