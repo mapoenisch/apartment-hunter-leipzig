@@ -40,6 +40,8 @@ BASIS = Path(__file__).resolve().parent
 APP_DIR = BASIS / "app"
 LAUF_LOG = BASIS / "data" / "letzter_lauf.log"
 LAUF_INFO = BASIS / "data" / "letzter_lauf.json"
+# Kooperative Abbruch-Marke: run.py liest sie zwischen den Schritten und speichert den Zwischenstand.
+LAUF_STOP = BASIS / "data" / "suchlauf_abbrechen"
 PORT = int(os.environ.get("APARTMENTHUNTER_PORT", "8766"))
 # Bevorzugt .venv, dann venv; ohne beides läuft der Suchlauf mit dem Python des Cockpits.
 PYTHON = next((BASIS / d / "bin" / "python" for d in (".venv", "venv") if (BASIS / d / "bin" / "python").exists()),
@@ -76,6 +78,7 @@ def starte_suchlauf() -> dict:
         if _lauf["prozess"] is not None and _lauf["prozess"].poll() is None:
             return {"ok": False, "fehler": "Ein Suchlauf läuft bereits"}
         LAUF_LOG.parent.mkdir(parents=True, exist_ok=True)
+        LAUF_STOP.unlink(missing_ok=True)  # Marke eines früheren Abbruchs aufräumen
         log = open(LAUF_LOG, "w", encoding="utf-8")  # noqa: SIM115 – bleibt für den Prozess offen
         python = str(PYTHON) if PYTHON.exists() else sys.executable
         _lauf["prozess"] = subprocess.Popen(
@@ -90,11 +93,20 @@ def stoppe_suchlauf() -> dict:
         proc = _lauf["prozess"]
         if proc is None or proc.poll() is not None:
             return {"ok": False, "fehler": "Es läuft gerade kein Suchlauf"}
-        proc.terminate()
+        # Zuerst kooperativ: run.py beendet sich nach dem aktuellen Schritt und
+        # committet den Zwischenstand, statt eine offene Transaktion zu verlieren.
+        LAUF_STOP.parent.mkdir(parents=True, exist_ok=True)
+        LAUF_STOP.touch()
     try:
-        proc.wait(timeout=10)
+        proc.wait(timeout=8)
     except subprocess.TimeoutExpired:
-        proc.kill()
+        # Letzter Ausweg, falls run.py z. B. in einem Netzaufruf hängt: fertige
+        # Quellen sind bereits committet, nur die laufende geht verloren.
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
     return {"ok": True}
 
 
@@ -146,11 +158,20 @@ def status_setzen(daten: dict) -> dict:
     status = daten.get("status")
     if status not in STATUSWERTE:
         raise ValueError("Unbekannter Status")
+    # Optional: Quelle des Status (manuell/auto). „Rückgängig“ stellt damit auch
+    # die ursprüngliche Herkunft wieder her, statt einen automatischen Ausschluss
+    # dauerhaft in einen manuellen zu verwandeln.
+    quelle = daten.get("quelle", "manuell")
+    if quelle not in ("manuell", "auto", None):
+        raise ValueError("Unbekannte Statusquelle")
     with get_connection() as conn:
-        if not set_listing_status(conn, int(daten["id"]), status):
+        row = get_listing_by_id(conn, int(daten["id"]))
+        if row is None:
             raise ValueError("Wohnung nicht gefunden")
+        vorher = {"status": row["status"], "status_quelle": row["status_quelle"]}
+        set_listing_status(conn, row["id"], status, quelle)
         _dashboard_neu_bauen(conn)
-    return {"ok": True}
+    return {"ok": True, "vorher": vorher}
 
 
 def mail_oeffnen(daten: dict) -> dict:

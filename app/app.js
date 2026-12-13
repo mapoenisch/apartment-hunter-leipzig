@@ -556,15 +556,19 @@ function zeichneAuswahl() {
     $("#sammel-weg").addEventListener("click", () => { state.auswahl.clear(); zeichneTabelle(); });
     $("#sammel-los").addEventListener("click", async () => {
       const neu = $("#sammel-status").value;
-      const vorher = [...state.auswahl].map((id) => [id, state.listings.find((w) => w.id === id)?.status]).filter(([, s]) => s && s !== neu);
+      /* Status und Herkunft sichern, damit Rückgängig auto/manuell unterscheiden kann. */
+      const vorher = [...state.auswahl]
+        .map((id) => state.listings.find((w) => w.id === id))
+        .filter((w) => w && w.status !== neu)
+        .map((w) => ({ id: w.id, status: w.status, quelle: w.status_quelle ?? null }));
       if (!vorher.length) return toast("Alle ausgewählten Wohnungen haben diesen Status schon.");
-      if (!(await sicher(() => Promise.all(vorher.map(([id]) => api("/api/status", { id, status: neu })))))) return;
-      vorher.forEach(([id]) => { const w = state.listings.find((x) => x.id === id); if (w) w.status = neu; });
+      if (!(await sicher(() => Promise.all(vorher.map((v) => api("/api/status", { id: v.id, status: neu })))))) return;
+      vorher.forEach((v) => { const w = state.listings.find((x) => x.id === v.id); if (w) { w.status = neu; w.status_quelle = "manuell"; } });
       state.auswahl.clear(); zeichneTabelle(); ladeBadges();
       toast(`${vorher.length} Wohnung${vorher.length === 1 ? "" : "en"} auf „${STATUS[neu].label}“ gesetzt`, false, {
         label: "Rückgängig", fn: async () => {
-          if (await sicher(() => Promise.all(vorher.map(([id, s]) => api("/api/status", { id, status: s }))), "Rückgängig gemacht")) {
-            vorher.forEach(([id, s]) => { const w = state.listings.find((x) => x.id === id); if (w) w.status = s; });
+          if (await sicher(() => Promise.all(vorher.map((v) => api("/api/status", { id: v.id, status: v.status, quelle: v.quelle }))), "Rückgängig gemacht")) {
+            vorher.forEach((v) => { const w = state.listings.find((x) => x.id === v.id); if (w) { w.status = v.status; w.status_quelle = v.quelle; } });
             zeichneTabelle(); ladeBadges();
           }
         },
@@ -1021,17 +1025,21 @@ document.addEventListener("change", async (e) => {
   const sel = e.target.closest("[data-status]");
   if (!sel) return;
   const id = +sel.dataset.status, vorher = sel.dataset.vorher, neu = sel.value;
-  const setzen = (wert) => {
+  const setzen = (wert, quelle) => {
     const w = state.listings.find((x) => x.id === id);
-    if (w) w.status = wert;
+    if (w) { w.status = wert; w.status_quelle = quelle ?? null; }
     sel.value = wert; sel.dataset.vorher = wert;
     sel.closest("tr")?.classList.toggle("aus", wert === "aussortiert");
     ladeBadges();
   };
-  if (await sicher(() => api("/api/status", { id, status: neu }))) {
-    setzen(neu);
+  const r = await sicher(() => api("/api/status", { id, status: neu }));
+  if (r) {
+    setzen(neu, "manuell");
+    /* Rückgängig stellt auch die Herkunft wieder her (auto/manuell) – sonst
+       würde ein automatischer Ausschluss dauerhaft zu einem manuellen. */
+    const alt = r.vorher || { status: vorher, status_quelle: null };
     toast(`Status: ${STATUS[neu]?.label ?? neu}`, false, vorher ? {
-      label: "Rückgängig", fn: async () => { if (await sicher(() => api("/api/status", { id, status: vorher }), "Rückgängig gemacht")) setzen(vorher); },
+      label: "Rückgängig", fn: async () => { if (await sicher(() => api("/api/status", { id, status: alt.status, quelle: alt.status_quelle }), "Rückgängig gemacht")) setzen(alt.status, alt.status_quelle); },
     } : null);
   } else sel.value = vorher;
 });
