@@ -42,8 +42,9 @@ def _lade_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 
-def _speichere_laufinfo(neue_treffer: int, fehler: list[str]) -> None:
-    info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer, "fehler": fehler}
+def _speichere_laufinfo(neue_treffer: int, fehler: list[str], abgebrochen: bool = False) -> None:
+    info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer,
+            "fehler": fehler, "abgebrochen": abgebrochen}
     pfad = PROJEKT_ROOT / "data" / "letzter_lauf.json"
     pfad.parent.mkdir(parents=True, exist_ok=True)
     pfad.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
@@ -156,7 +157,7 @@ def run(
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
     if db_path is None:
-        _speichere_laufinfo(neue_treffer, fehler)
+        _speichere_laufinfo(neue_treffer, fehler, abgebrochen)
 
     if abgebrochen:
         print("Suchlauf abgebrochen – bereits gefundene Wohnungen wurden gespeichert.")

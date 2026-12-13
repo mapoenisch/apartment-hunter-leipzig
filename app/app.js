@@ -174,7 +174,9 @@ function beobachteLauf() {
     if (!state.lauf.laeuft) {
       clearInterval(state.pollTimer);
       const l = state.lauf.letzter;
-      if (state.lauf.exitcode === 0 && l) {
+      if (state.lauf.exitcode === 0 && l?.abgebrochen) {
+        toast(`Suchlauf abgebrochen – ${l.neue_treffer ?? 0} neue Wohnungen wurden gespeichert`);
+      } else if (state.lauf.exitcode === 0 && l) {
         toast(`Suchlauf fertig: ${l.neue_treffer} neue Wohnungen` + (l.fehler.length ? ` · ${l.fehler.length} Fehler` : ""), l.fehler.length > 0);
       } else {
         toast("Suchlauf beendet, ohne fertig zu werden. Was passiert ist, steht im Protokoll unter „Wohnungen finden“.", true,
