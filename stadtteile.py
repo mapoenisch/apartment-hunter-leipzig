@@ -80,6 +80,27 @@ STADTTEILE_PLZ: dict[str, tuple[str, ...]] = {
 
 LEIPZIG_STADTTEILE: list[str] = list(STADTTEILE_PLZ)
 
+# Die zehn Leipziger Stadtbezirke mit ihrem jeweils ersten Ortsteil in STADTTEILE_PLZ
+# (Reihenfolge wie dort). Daraus entsteht die Gruppierung für die Ortsteil-Auswahl.
+_BEZIRK_START = (
+    ("Mitte", "Zentrum"), ("Nordost", "Schönefeld-Abtnaundorf"), ("Ost", "Neustadt-Neuschönefeld"),
+    ("Südost", "Reudnitz-Thonberg"), ("Süd", "Südvorstadt"), ("Südwest", "Schleußig"),
+    ("West", "Schönau"), ("Alt-West", "Lindenau"), ("Nordwest", "Möckern"), ("Nord", "Gohlis-Süd"),
+)
+
+
+def _bezirke() -> dict[str, list[str]]:
+    starts = {ortsteil: bezirk for bezirk, ortsteil in _BEZIRK_START}
+    gruppen: dict[str, list[str]] = {}
+    aktuell = _BEZIRK_START[0][0]
+    for name in LEIPZIG_STADTTEILE:
+        aktuell = starts.get(name, aktuell)
+        gruppen.setdefault(aktuell, []).append(name)
+    return gruppen
+
+
+STADTBEZIRKE: dict[str, list[str]] = _bezirke()
+
 
 def finde_stadtteil(text: str) -> str:
     """Sucht den am besten passenden (längsten, also spezifischsten) bekannten

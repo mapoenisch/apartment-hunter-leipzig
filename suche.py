@@ -14,7 +14,7 @@ from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
-from stadtteile import LEIPZIG_STADTTEILE
+from stadtteile import LEIPZIG_STADTTEILE, STADTBEZIRKE  # noqa: F401 – STADTBEZIRKE für das Cockpit
 
 PFAD = Path(__file__).resolve().parent / "data" / "sucheinstellungen.json"
 
@@ -40,7 +40,8 @@ STANDARD = {
     "warm_max": None,
     "verfuegbar_ab": "",
     "wbs": "egal",  # "egal" | "ja" (nur WBS-Wohnungen) | "nein" (keine WBS-Wohnungen)
-    "quellen": {name: True for name in QUELLEN},
+    # Kleinanzeigen ist aus, solange das Mail-Format des Suchauftrags unbestätigt ist.
+    "quellen": {name: name != "kleinanzeigen" for name in QUELLEN},
 }
 
 ZAHLFELDER = ("zimmer_min", "zimmer_max", "kalt_min", "kalt_max", "warm_min", "warm_max")

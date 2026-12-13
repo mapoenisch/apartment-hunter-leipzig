@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T07:15:00Z",
+  "world": "haus-und-hof",
+  "seededFrom": null,
+  "title": "ApartmentHunter – Der Leipziger Altbau",
+  "narrative": "Ein ruhiges, warmes Arbeitswerkzeug für die eigene Wohnungssuche: Kalkputz-Grund, Papierkarten, Waldgrün als einzige Hauptfarbe, Messing nur als Beschlag. Serifen tragen Bedeutung, die Grotesk trägt die Bedienung. Dichte Tabellen und Formulare, knappe zweckgebundene Bewegung, Hell und Nachtgrün gleichwertig.",
+  "colorMeta": {
+    "light": {
+      "--bg": "#f3eee6", "--surface": "#faf7f1", "--surface-2": "#ede6da",
+      "--line": "#e2d9cb", "--line-strong": "#cbbfa9", "--line-input": "#958771",
+      "--text": "#2a2420", "--muted": "#6a6156",
+      "--accent": "#1f3d33", "--accent-soft": "#e3eae4",
+      "--accent-2": "#b08a4a", "--accent-2-text": "#7d5f2a",
+      "--ok": "#3e6b4f", "--ok-soft": "#e1ede3",
+      "--warn": "#8c5b22", "--warn-soft": "#f3e7d3",
+      "--bad": "#a2452f", "--bad-soft": "#f3e1db",
+      "--info": "#4a6b7a", "--info-soft": "#e2ebee",
+      "--hero-bg": "#1b362d", "--hero-text": "#f3eee6"
+    },
+    "dark": {
+      "--bg": "#121713", "--surface": "#1a201b", "--surface-2": "#222a24",
+      "--line": "#2c352d", "--line-strong": "#465046", "--line-input": "#667066",
+      "--text": "#ede6da", "--muted": "#a79d8d",
+      "--accent": "#7fa893", "--accent-2": "#d2ae6b", "--accent-2-text": "#d2ae6b",
+      "--hero-bg": "#1f3d33"
+    },
+    "tonalRamp": ["#f3eee6", "#faf7f1", "#ede6da", "#e2d9cb", "#cbbfa9", "#958771", "#6a6156", "#2a2420"],
+    "contrastRules": [
+      "Text ≥ 4.5:1 in beiden Modi",
+      "Eingaberahmen und Fokusring ≥ 3:1",
+      "--accent-2 nie als Text auf hellem Grund (2.8:1), dafür --accent-2-text"
+    ]
+  },
+  "typography": {
+    "display": "Source Serif 4, 500, 30px/1.1, -0.02em",
+    "body": "Hanken Grotesk, 400, 14px/1.5",
+    "label": "Hanken Grotesk, 650, 11px, 0.12em, uppercase",
+    "mono": "JetBrains Mono, 12px"
+  },
+  "radii": { "klein": "8px", "feld": "9px", "zeile": "12px", "karte": "16px", "hero": "18px", "pille": "99px" },
+  "shadows": {
+    "--shadow": "0 1px 2px rgba(42,36,32,.05), 0 10px 30px rgba(42,36,32,.07)",
+    "--shadow-hoch": "0 2px 6px rgba(42,36,32,.08), 0 24px 60px rgba(42,36,32,.22)"
+  },
+  "motion": {
+    "--ease-out": "cubic-bezier(.23,1,.32,1)",
+    "--ease-in-out": "cubic-bezier(.77,0,.175,1)",
+    "--ease-drawer": "cubic-bezier(.32,.72,0,1)",
+    "press": "scale(.97) 140ms",
+    "dialogIn": "200ms opacity + scale(.96→1)",
+    "dialogOut": "140ms",
+    "drawer": "300ms translateX",
+    "hoverGate": "@media (hover: hover) and (pointer: fine)",
+    "reducedMotion": "Positionsbewegung entfällt, Fades bleiben"
+  },
+  "breakpoints": {
+    "1150px": "Raster und Einstellungsspalten einspaltig, kein Sticky",
+    "820px": "Sidebar als Schublade mit Schleier, Topbar bricht um, Formulare einspaltig"
+  },
+  "components": [
+    { "name": "button-primary", "css": { "background": "var(--accent)", "color": "var(--bg)", "border-radius": "9px", "padding": "8px 14px" } },
+    { "name": "button-secondary", "css": { "background": "var(--surface)", "border": "1px solid var(--line-strong)", "color": "var(--text)", "border-radius": "9px" } },
+    { "name": "button-gefahr", "css": { "background": "var(--bad)", "color": "var(--bg)", "border-radius": "9px" } },
+    { "name": "card", "css": { "background": "var(--surface)", "border": "1px solid var(--line)", "border-radius": "var(--radius)", "box-shadow": "var(--shadow)", "padding": "20px" } },
+    { "name": "hero", "css": { "background": "var(--hero-bg)", "color": "var(--hero-text)", "border-radius": "18px" } },
+    { "name": "input", "css": { "background": "var(--surface)", "border": "1px solid var(--line-input)", "border-radius": "9px", "padding": "8px 11px" } },
+    { "name": "chip", "css": { "background": "var(--surface-2)", "color": "var(--muted)", "border-radius": "99px", "padding": "3px 10px", "font-size": "11px" } },
+    { "name": "nav-item-active", "css": { "background": "var(--accent-soft)", "color": "var(--accent)", "border-radius": "12px" } },
+    { "name": "toast", "css": { "background": "var(--accent)", "color": "var(--bg)", "box-shadow": "var(--shadow-hoch)" } },
+    { "name": "auswahl-bar", "css": { "background": "var(--text)", "color": "var(--bg)", "box-shadow": "var(--shadow-hoch)" } }
+  ]
+}

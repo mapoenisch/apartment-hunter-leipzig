@@ -29,6 +29,7 @@ KATEGORIEN = {
     "ausweis": "Ausweiskopie / -foto",
     "lebenslauf": "Lebenslauf",
     "wbs": "Wohnberechtigungsschein (WBS)",
+    "jobcenter": "Jobcenter: Zusicherung / Mietangebotsbescheinigung",
     "nachweise": "Sonstige Nachweise",
 }
 ENDUNGEN = {".pdf", ".png", ".jpg", ".jpeg"}
@@ -51,6 +52,8 @@ PROFIL_STANDARD = {
     "personen": "1", "haustiere": "nein", "raucher": "nein",
     "einzug_ab": "", "wbs_vorhanden": "ja", "wbs_gueltig_bis": "", "wbs_raeume": "",
     "aktueller_vermieter": "", "ueber_mich": "", "mail_vorlage": STANDARD_VORLAGE,
+    # Einkommen ohne Annahme einer Anstellung; Jobcenter-Angaben bleiben leer, bis man sie setzt.
+    "einkommensart": "", "kdu_warm": "", "mietuebernahme": "nein",
 }
 
 
@@ -184,14 +187,15 @@ def deckblatt_html(p: dict, inhalt: list[str], wohnung: str) -> str:
     kontakt = [x for x in (", ".join(y for y in (p["strasse"], ort) if y), p["telefon"], p["email"]) if x]
     fakten = [
         ("Geburtsdatum", p["geburtsdatum"]), ("Familienstand", p["familienstand"]),
-        ("Beruf", p["beruf"]), ("Arbeitgeber", p["arbeitgeber"]),
-        ("Beschäftigt seit", p["beschaeftigt_seit"]),
+        ("Tätigkeit", p["beruf"]), ("Arbeitgeber / Träger", p["arbeitgeber"]),
+        ("Seit", p["beschaeftigt_seit"]), ("Einkommensart", p["einkommensart"]),
         ("Nettoeinkommen", p["netto_einkommen"] and f"{p['netto_einkommen']} € / Monat"),
         ("Personen im Haushalt", p["personen"]), ("Haustiere", p["haustiere"]), ("Raucher", p["raucher"]),
         ("WBS", p["wbs_vorhanden"] == "ja" and " ".join(
             x for x in ("vorhanden", p["wbs_raeume"] and f"({p['wbs_raeume']} Räume)",
                         p["wbs_gueltig_bis"] and f"gültig bis {p['wbs_gueltig_bis']}") if x)),
         ("Einzug ab", p["einzug_ab"]),
+        ("Mietzahlung", p["mietuebernahme"] == "ja" and "Übernahme durch das Jobcenter, Direktzahlung an Vermietung möglich"),
     ]
     zeilen = "".join(f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in fakten if v)
     ueber = f'<p class="u">{e(p["ueber_mich"])}</p>' if p["ueber_mich"] else ""
@@ -259,14 +263,26 @@ def baue_mappe(daten: dict) -> dict:
 # Anfrage per Apple Mail
 # ------------------------------------------------------------
 
-def mail_link(listing: dict, empfaenger: str = "") -> str:
+JOBCENTER_SATZ = (
+    "Die Miete wird vom Jobcenter übernommen und kann auf Wunsch direkt an Sie überwiesen werden. "
+    "Eine Mietangebotsbescheinigung reiche ich nach Ihrer Zusage gern sofort beim Jobcenter ein."
+)
+
+
+def mail_link(listing: dict, empfaenger: str = "", jobcenter_hinweis: bool = False) -> str:
     p = lade_profil()
+    satz = JOBCENTER_SATZ if jobcenter_hinweis else ""
     werte = {**{k: v for k, v in p.items()}, "titel": listing.get("title") or "",
-             "adresse": listing.get("address") or listing.get("stadtteil") or "", "link": listing.get("link") or ""}
+             "adresse": listing.get("address") or listing.get("stadtteil") or "", "link": listing.get("link") or "",
+             "jobcenter_satz": satz}
     try:
         text = (p["mail_vorlage"] or STANDARD_VORLAGE).format(**werte)
     except (KeyError, IndexError, ValueError):
         text = STANDARD_VORLAGE.format(**werte)
+    if satz and satz not in text:
+        # Vorlage ohne {jobcenter_satz}: Hinweis vor die Grußformel setzen.
+        teile = text.rsplit("Mit freundlichen Grüßen", 1)
+        text = f"{teile[0].rstrip()}\n\n{satz}\n\nMit freundlichen Grüßen{teile[1]}" if len(teile) == 2 else f"{text}\n\n{satz}"
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     if listing.get("link"):
         text += f"\n\nInserat: {listing['link']}"
@@ -274,6 +290,6 @@ def mail_link(listing: dict, empfaenger: str = "") -> str:
     return f"mailto:{quote(empfaenger)}?subject={quote(betreff)}&body={quote(text)}"
 
 
-def oeffne_mail(listing: dict, empfaenger: str = "") -> dict:
-    subprocess.run(["open", "-a", "Mail", mail_link(listing, empfaenger)], check=True, capture_output=True, timeout=30)
+def oeffne_mail(listing: dict, empfaenger: str = "", jobcenter_hinweis: bool = False) -> dict:
+    subprocess.run(["open", "-a", "Mail", mail_link(listing, empfaenger, jobcenter_hinweis)], check=True, capture_output=True, timeout=30)
     return {"ok": True}

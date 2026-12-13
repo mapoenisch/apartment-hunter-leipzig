@@ -41,7 +41,9 @@ APP_DIR = BASIS / "app"
 LAUF_LOG = BASIS / "data" / "letzter_lauf.log"
 LAUF_INFO = BASIS / "data" / "letzter_lauf.json"
 PORT = int(os.environ.get("APARTMENTHUNTER_PORT", "8766"))
-PYTHON = BASIS / "venv" / "bin" / "python"
+# Bevorzugt .venv, dann venv; ohne beides läuft der Suchlauf mit dem Python des Cockpits.
+PYTHON = next((BASIS / d / "bin" / "python" for d in (".venv", "venv") if (BASIS / d / "bin" / "python").exists()),
+              BASIS / ".venv" / "bin" / "python")
 
 STATUSWERTE = ["neu", "beworben", "besichtigung", "zugesagt", "abgesagt", "aussortiert"]
 TYPEN = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -83,6 +85,34 @@ def starte_suchlauf() -> dict:
     return {"ok": True}
 
 
+def stoppe_suchlauf() -> dict:
+    with _lauf_lock:
+        proc = _lauf["prozess"]
+        if proc is None or proc.poll() is not None:
+            return {"ok": False, "fehler": "Es läuft gerade kein Suchlauf"}
+        proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    return {"ok": True}
+
+
+# Höchstpunkte je Score-Baustein (wie wohnung-scoring-engine/scoring_config.yaml), damit das
+# Cockpit den Score erklären kann. Wird aus der YAML gelesen, wenn PyYAML verfügbar ist.
+SCORE_MAX_STANDARD = {"groesse_zimmer": 20, "ausstattung": 10, "genossenschaftsanteil": 10,
+                      "privater_vermieter_bonus": 5, "wbs_bonus": 8, "inserat_frische": 15, "nebenkosten": 12}
+
+
+def score_max() -> dict:
+    try:
+        import yaml
+        with open(BASIS / "wohnung-scoring-engine" / "scoring_config.yaml", encoding="utf-8") as f:
+            return {k: float(v) for k, v in (yaml.safe_load(f).get("max_points") or {}).items()}
+    except Exception:  # noqa: BLE001 – ohne PyYAML oder bei kaputter YAML die Standardwerte
+        return dict(SCORE_MAX_STANDARD)
+
+
 # ------------------------------------------------------------
 # Daten
 # ------------------------------------------------------------
@@ -101,9 +131,11 @@ def _listing_dict(row) -> dict:
 
 
 def listings_api() -> dict:
+    p = profil.lade_profil()
     with get_connection() as conn:
         zeilen = conn.execute("SELECT * FROM listings ORDER BY score DESC").fetchall()
-    return {"listings": [_listing_dict(z) for z in zeilen], "statuswerte": STATUSWERTE}
+    return {"listings": [_listing_dict(z) for z in zeilen], "statuswerte": STATUSWERTE, "score_max": score_max(),
+            "profil": {k: p[k] for k in ("kdu_warm", "mietuebernahme")}}
 
 
 def _dashboard_neu_bauen(conn) -> None:
@@ -126,7 +158,8 @@ def mail_oeffnen(daten: dict) -> dict:
         row = get_listing_by_id(conn, int(daten["id"]))
         if row is None:
             raise ValueError("Wohnung nicht gefunden")
-        ergebnis = profil.oeffne_mail(dict(row), (daten.get("empfaenger") or "").strip())
+        ergebnis = profil.oeffne_mail(dict(row), (daten.get("empfaenger") or "").strip(),
+                                      jobcenter_hinweis=bool(daten.get("jobcenter_hinweis")))
         if daten.get("als_beworben") and row["status"] == "neu":
             set_listing_status(conn, row["id"], "beworben")
             _dashboard_neu_bauen(conn)
@@ -233,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(listings_api())
             if pfad == "/api/suche":
                 return self._json({"einstellungen": suche.lade(), "quellen": suche.QUELLEN,
-                                   "ortsteile": suche.LEIPZIG_STADTTEILE})
+                                   "ortsteile": suche.LEIPZIG_STADTTEILE, "bezirke": suche.STADTBEZIRKE})
             if pfad == "/api/followup":
                 return self._json(followup_api())
             if pfad == "/api/historie":
@@ -265,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pfad == "/api/suchlauf":
                 return self._json(starte_suchlauf())
+            if pfad == "/api/suchlauf/abbrechen":
+                return self._json(stoppe_suchlauf())
             if pfad == "/api/suche":
                 return self._json({"ok": True, "einstellungen": suche.speichere(daten)})
             if pfad == "/api/status":
