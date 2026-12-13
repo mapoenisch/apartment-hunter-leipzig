@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 
+import profil
 import suche
 
 from adapters.bgl import BglAdapter
@@ -17,6 +18,9 @@ from storage.db import get_active_listings, get_all_listings, get_connection, up
 
 PROJEKT_ROOT = Path(__file__).resolve().parent
 SCORING_DIR = PROJEKT_ROOT / "wohnung-scoring-engine"
+# Setzt das Cockpit beim Abbrechen. Der Lauf liest die Marke zwischen den
+# Schritten und beendet sich sauber, damit die Transaktion committet wird.
+STOP_DATEI = PROJEKT_ROOT / "data" / "suchlauf_abbrechen"
 sys.path.insert(0, str(SCORING_DIR))
 from scoring_engine import score_listing  # noqa: E402
 
@@ -38,8 +42,9 @@ def _lade_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 
-def _speichere_laufinfo(neue_treffer: int, fehler: list[str]) -> None:
-    info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer, "fehler": fehler}
+def _speichere_laufinfo(neue_treffer: int, fehler: list[str], abgebrochen: bool = False) -> None:
+    info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer,
+            "fehler": fehler, "abgebrochen": abgebrochen}
     pfad = PROJEKT_ROOT / "data" / "letzter_lauf.json"
     pfad.parent.mkdir(parents=True, exist_ok=True)
     pfad.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
@@ -60,15 +65,25 @@ def run(
     kriterien = _lade_yaml("kriterien.yaml")
     if einstellungen.get("warm_max") is not None:
         kriterien["mietobergrenze_warm"] = einstellungen["warm_max"]
+    # Das gespeicherte Profil entscheidet über den WBS-Bonus, nicht der
+    # YAML-Standard – sonst bliebe „WBS vorhanden“ im Profil wirkungslos.
+    wbs_profil = profil.lade_profil().get("wbs_vorhanden")
+    if wbs_profil in ("ja", "nein"):
+        kriterien["hat_wbs"] = wbs_profil == "ja"
     config = _lade_yaml("scoring_config.yaml")
 
     neue_treffer = 0
     fehler: list[str] = []
+    abgebrochen = False
 
     connection_kwargs = {"db_path": db_path} if db_path else {}
+    STOP_DATEI.unlink(missing_ok=True)
 
     with get_connection(**connection_kwargs) as conn:
         for name, adapter in adapters:
+            if STOP_DATEI.exists():
+                abgebrochen = True
+                break
             try:
                 listings = adapter.fetch_listings()
             except Exception as exc:
@@ -76,6 +91,9 @@ def run(
                 continue
 
             for listing in listings:
+                if STOP_DATEI.exists():
+                    abgebrochen = True
+                    break
                 try:
                     listing.gefunden_am = listing.gefunden_am or datetime.now()
                     if upsert_listing(conn, listing):
@@ -83,12 +101,18 @@ def run(
                 except Exception as exc:
                     fehler.append(f"Speichern von Listing {listing.external_id} ({listing.source}): {exc}")
                     continue
+            # Zwischenstand je Quelle sichern: selbst wenn der Prozess hart
+            # beendet wird, bleiben die bereits gefundenen Wohnungen erhalten.
+            conn.commit()
+            if abgebrochen:
+                break
 
         # Re-Scoring läuft über ALLE Listings (nicht nur die aktiven), damit ein
         # zuvor wegen zu hoher Miete aussortiertes Listing bei einer späteren
         # Preissenkung wieder berücksichtigt wird, statt dauerhaft ausgeschlossen
-        # zu bleiben.
-        for row in get_all_listings(conn):
+        # zu bleiben. Nach einem Abbruch entfällt es: der Zwischenstand genügt.
+        rescoring = [] if abgebrochen else get_all_listings(conn)
+        for row in rescoring:
             try:
                 row_dict = dict(row)
                 row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
@@ -133,9 +157,12 @@ def run(
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
     if db_path is None:
-        _speichere_laufinfo(neue_treffer, fehler)
+        _speichere_laufinfo(neue_treffer, fehler, abgebrochen)
 
-    print(f"Suchlauf abgeschlossen: {neue_treffer} neue Treffer.")
+    if abgebrochen:
+        print("Suchlauf abgebrochen – bereits gefundene Wohnungen wurden gespeichert.")
+    else:
+        print(f"Suchlauf abgeschlossen: {neue_treffer} neue Treffer.")
     if fehler:
         print("Fehler bei folgenden Quellen:")
         for eintrag in fehler:
@@ -145,8 +172,10 @@ def run(
         print("\nTop-Treffer:")
         for row in alle_zeilen[:5]:
             score_anzeige = f"{row['score']:.0f}" if row["score"] is not None else "-"
-            print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {row['warmmiete']:.0f} € warm)")
+            miete = f"{row['warmmiete']:.0f} € warm" if row["warmmiete"] is not None else "Miete unbekannt"
+            print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {miete})")
 
+    STOP_DATEI.unlink(missing_ok=True)
     return {"neue_treffer": neue_treffer, "fehler": fehler, "dashboard_path": dashboard_path}
 
 

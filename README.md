@@ -6,7 +6,7 @@ Automatisierte lokale Wohnungssuche in und um Leipzig.
 
 Doppelklick auf **ApartmentHunter.app** auf dem Schreibtisch startet die lokale
 Weboberfläche (http://127.0.0.1:8766, nur Python-Standardbibliothek) und öffnet sie
-im Browser. Ohne App: `venv/bin/python cockpit.py`. App neu bauen: `starter/baue_app.sh`.
+im Browser. Ohne App: `.venv/bin/python cockpit.py`. App neu bauen: `starter/baue_app.sh`.
 
 Seiten:
 
@@ -23,8 +23,25 @@ Seiten:
 - **Follow-up** – eigene Termine, Kopie des Apple-Kalenders „Wohnungssuche“, Import von
   PDF/PNG/JPG/EML (Texterkennung über Apples Vision-Framework) mit Auslesen von Adresse,
   Datum, Uhrzeit, Kontakt, Telefon, E-Mail und Wohnungsdetails → Termin in DB + Kalender
+- **Verlauf** – liest Gmail (IMAP, nur lesend) und den Ordner „Wohnungssuche 2026“ nach
+  Spuren der Wohnungssuche, ordnet sie Vorgängen (Wohnung/Vermieter) zu und übernimmt
+  zukünftige Termine und Fristen in die Follow-up-Termine
 - **Profil & Unterlagen** – persönliche Daten, Uploads je Kategorie, Bewerbungsmappe
   (Deckblatt + Dokumente als ein PDF, braucht Chrome und `brew install poppler`)
+
+### Screenshots
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+![Wohnungen finden](docs/screenshots/finden.png)
+
+![Suchergebnisse](docs/screenshots/ergebnisse.png)
+
+![Follow-up](docs/screenshots/followup.png)
+
+![Verlauf](docs/screenshots/verlauf.png)
+
+![Profil & Unterlagen](docs/screenshots/profil.png)
 
 ## Setup
 
@@ -94,23 +111,20 @@ python run.py
 Ergebnis: `dashboard/index.html` (im Browser öffnen), plus Terminal-Zusammenfassung
 der neuen Treffer und etwaiger Fehler pro Quelle.
 
-## Tests ausführen
-
-```bash
-python -m pytest
-```
-
-## Aktueller Stand (Plan 1–3 von 3)
+## Aktueller Stand
 
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
-- ✅ Plan 3: Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
+- ✅ Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
+- ✅ Cockpit-App mit Dashboard, Suche, Suchergebnissen, Follow-up, Verlauf und Profil & Unterlagen
+- ✅ Scoring über `wohnung-scoring-engine/` (Kriterien und Gewichtung konfigurierbar)
 
 ## Datenschutz und eigene Konfiguration
 
 Persönliche Daten bleiben lokal: `data/`, `.env` und lokale Konfigurationen
-werden nicht versioniert. Die Scoring-Kriterien sind neutrale Beispielwerte.
-Eigene Kriterien können in `config/local_kriterien.yaml` gespeichert werden.
+werden nicht versioniert. Die Scoring-Kriterien sind neutrale Beispielwerte und
+liegen in `wohnung-scoring-engine/kriterien.yaml` (Kriterien) und
+`wohnung-scoring-engine/scoring_config.yaml` (Gewichtung und Schwellen).
 
 Für den optionalen Gmail-Verlauf vor dem Start setzen:
 
