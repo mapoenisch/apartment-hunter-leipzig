@@ -520,7 +520,8 @@ function zeichneTabelle() {
       <td>${w.id}</td>
       <td><button type="button" class="score-btn" data-score="${w.id}" aria-label="Score ${w.score != null ? Math.round(w.score) : "unbekannt"} – Aufschlüsselung anzeigen"><span class="score-mini ${scoreKlasse(w.score ?? 0)}">${w.score != null ? Math.round(w.score) : "–"}</span>${ICON.frage.replace("<svg", '<svg class="frage"')}</button></td>
       <td class="titel"><a href="${safeUrl(w.link)}" target="_blank" rel="noopener">${esc(w.title)}</a><div class="small muted">${esc(w.address || "")}</div>
-        ${w.status === "aussortiert" && w.score_details?.ausschlussgrund ? `<div class="small warn-text">${esc(w.score_details.ausschlussgrund)}</div>` : ""}</td>
+        ${w.status === "aussortiert" && w.score_details?.ausschlussgrund ? `<div class="small warn-text">${esc(w.score_details.ausschlussgrund)}</div>` : ""}
+        ${w.status !== "aussortiert" && w.score_details?.hinweis ? `<div class="small warn-text">Passt nicht mehr zu deinen Filtern: ${esc(w.score_details.hinweis.replace(/^Sucheinstellung: /, ""))}</div>` : ""}</td>
       <td>${esc(w.stadtteil || "–")}</td>
       <td class="zahl">${euro(w.warmmiete)}${ueberKdu ? `<span class="chip bad miete-grenze" title="Über der Jobcenter-Grenze von ${euro(kdu)} warm">+${euro(w.warmmiete - kdu)} über KdU</span>` : ""}</td>
       <td class="zahl">${euro(w.kaltmiete)}</td>

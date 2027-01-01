@@ -46,18 +46,21 @@ Seiten:
 ## Setup
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+starter/einrichten.sh
 ```
 
-## Setup: Playwright (für LWB- und Immowelt-Adapter)
+Legt die Python-Umgebung `.venv` an und lädt den Browser, den die Quellen LWB und
+Immowelt brauchen. Nach einem Python-Update einfach erneut ausführen.
 
 ```bash
-playwright install chromium
+starter/baue_app.sh
 ```
 
-Einmalig nach `pip install -r requirements.txt` nötig – lädt einen headless Chromium-Browser herunter.
+Legt `ApartmentHunter.app` auf den Schreibtisch. Ein Doppelklick startet das Cockpit.
+Hast du den Projektordner verschoben oder umbenannt, führe beide Befehle dort noch einmal aus.
+
+Für Befehle im Terminal (`python run.py`, `python track.py`) vorher die Umgebung
+einschalten: `source .venv/bin/activate`
 
 ## Setup: Kleinanzeigen-Mail-Adapter
 
