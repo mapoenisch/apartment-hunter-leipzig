@@ -1,11 +1,16 @@
 import json
+import socket
 import sys
+import time
+import traceback
 from datetime import date, datetime
 from pathlib import Path
 
 import yaml
 
+import benachrichtigung
 import profil
+import sperre
 import suche
 
 from adapters.bgl import BglAdapter
@@ -88,6 +93,8 @@ def run(
     config = _lade_yaml("scoring_config.yaml")
 
     neue_treffer = 0
+    neue_ids: set[tuple[str, str]] = set()
+    gescheiterte_quellen = 0
     fehler: list[str] = []
     hinweise: list[str] = []
     abgebrochen = False
@@ -105,6 +112,7 @@ def run(
                 listings = adapter.fetch_listings()
             except Exception as exc:
                 fehler.append(f"{name}: {exc}")
+                gescheiterte_quellen += 1
                 continue
 
             for listing in listings:
@@ -115,6 +123,7 @@ def run(
                     listing.gefunden_am = listing.gefunden_am or datetime.now()
                     if upsert_listing(conn, listing):
                         neue_treffer += 1
+                        neue_ids.add((listing.source, listing.external_id))
                 except Exception as exc:
                     fehler.append(f"Speichern von Listing {listing.external_id} ({listing.source}): {exc}")
                     continue
@@ -167,6 +176,7 @@ def run(
                 continue
 
         alle_zeilen = [dict(r) for r in get_active_listings(conn)]
+    neue_passende = sum((z["source"], z["external_id"]) in neue_ids for z in alle_zeilen)
 
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
@@ -192,8 +202,45 @@ def run(
             print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {miete})")
 
     STOP_DATEI.unlink(missing_ok=True)
-    return {"neue_treffer": neue_treffer, "fehler": fehler, "hinweise": hinweise, "dashboard_path": dashboard_path}
+    return {"neue_treffer": neue_treffer, "neue_passende": neue_passende, "fehler": fehler, "hinweise": hinweise,
+            "alle_gescheitert": bool(adapters) and gescheiterte_quellen == len(adapters),
+            "dashboard_path": dashboard_path}
+
+
+def _warte_auf_netz() -> None:
+    """Nach dem Aufwachen ist das WLAN oft noch nicht verbunden. Gibt nach rund zwei Minuten auf."""
+    for _ in range(24):
+        try:
+            with socket.create_connection(("www.bgl.de", 443), timeout=5):
+                return
+        except OSError:
+            time.sleep(5)
+
+
+def main(argumente: list[str]) -> int:
+    automatisch = "--automatisch" in argumente
+    with sperre.suchlauf_sperre() as frei:
+        if not frei:
+            print("Ein Suchlauf läuft bereits.")
+            return 0
+        if not automatisch:
+            run()
+            return 0
+        print(f"\nAutomatischer Suchlauf am {datetime.now():%d.%m.%Y um %H:%M} Uhr")
+        _warte_auf_netz()
+        try:
+            ergebnis = run()
+        except Exception:
+            traceback.print_exc()
+            benachrichtigung.melde("ApartmentHunter", "Suche fehlgeschlagen, bitte Cockpit öffnen")
+            return 1
+        anzahl = ergebnis["neue_passende"]
+        if ergebnis["alle_gescheitert"]:
+            benachrichtigung.melde("ApartmentHunter", "Suche fehlgeschlagen, bitte Cockpit öffnen")
+        elif anzahl:
+            benachrichtigung.melde("ApartmentHunter", f"{anzahl} neue passende Wohnung{'' if anzahl == 1 else 'en'}")
+    return 0
 
 
 if __name__ == "__main__":
-    run()
+    sys.exit(main(sys.argv[1:]))

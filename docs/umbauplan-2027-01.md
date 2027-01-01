@@ -182,12 +182,12 @@ VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWoh
 - `starter/automatik.sh an [HH:MM] | aus | status`: verwaltet `~/Library/LaunchAgents/de.apartmenthunter.suche.plist`, Standard 08:00 Uhr.
 - Sperrdatei `data/suchlauf.lock` über `fcntl.flock`. Sie gilt für Cockpit und Automatik.
 
-- [ ] Tests: 2 neue passende → eine Mitteilung „2 neue passende Wohnungen“; 0 → keine; alle Quellen fehlgeschlagen → „Suche fehlgeschlagen, bitte Cockpit öffnen“; Sperre belegt → Ende mit Code 0, ohne Abruf und ohne Mitteilung.
-- [ ] Test für `automatik.sh` mit `LAUNCH_ORDNER=tmp_path` und `TROCKEN=1`: Die erzeugte Datei besteht `plutil -lint`, enthält den Projektpfad und die gewählte Uhrzeit.
-- [ ] Umsetzen. Der Cockpit-Knopf meldet bei belegter Sperre „Ein Suchlauf läuft bereits“.
-- [ ] Dashboard: „Automatische Suche: täglich 08:00“ oder „aus“ samt Befehl zum Einschalten anzeigen.
-- [ ] README: einschalten, ausschalten, Hinweis, dass macOS einen verpassten Lauf nach dem Aufwachen nachholt, bei ausgeschaltetem Mac aber nicht.
-- [ ] Commit: `feat(suche): täglicher Suchlauf mit Mitteilung`
+- [x] Tests: 2 neue passende → eine Mitteilung „2 neue passende Wohnungen“; 0 → keine; alle Quellen fehlgeschlagen → „Suche fehlgeschlagen, bitte Cockpit öffnen“; Sperre belegt → Ende mit Code 0, ohne Abruf und ohne Mitteilung.
+- [x] Test für `automatik.sh` mit `LAUNCH_ORDNER=tmp_path` und `TROCKEN=1`: Die erzeugte Datei besteht `plutil -lint`, enthält den Projektpfad und die gewählte Uhrzeit.
+- [x] Umsetzen. Der Cockpit-Knopf meldet bei belegter Sperre „Ein Suchlauf läuft bereits“.
+- [x] Dashboard: „Automatische Suche: täglich 08:00“ oder „aus“ samt Befehl zum Einschalten anzeigen.
+- [x] README: einschalten, ausschalten, Hinweis, dass macOS einen verpassten Lauf nach dem Aufwachen nachholt, bei ausgeschaltetem Mac aber nicht.
+- [x] Commit: `feat(suche): täglicher Suchlauf mit Mitteilung`
 
 Die Automatik schaltet Marc selbst ein. Der Umbau legt keinen Zeitplan ungefragt an.
 

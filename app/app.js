@@ -271,6 +271,8 @@ async function renderDashboard() {
         ${ersterStart ? "" : `<a class="btn btn-ghost-light" href="#ergebnisse">${ICON.home}Ergebnisse ansehen</a>`}
       </div>
     </div>
+    <p class="small muted automatik">${ICON.refresh}${u.automatik.uhrzeit ? `Automatische Suche: täglich ${esc(u.automatik.uhrzeit)}`
+      : `Automatische Suche: aus. Zum Einschalten im Terminal ausführen: <code>${esc(u.automatik.befehl)}</code><button type="button" class="btn btn-sm" id="automatik-kopieren">Befehl kopieren</button>`}</p>
     <div class="card kpi-leiste">
       <a class="kpi" href="#ergebnisse"><div class="kpi-icon">${ICON.home}</div><div><div class="kpi-zahl">${u.status.neu || 0}</div><div class="kpi-label">neue Wohnungen</div></div></a>
       <div class="kpi"><div class="kpi-icon info">${ICON.send}</div><div><div class="kpi-zahl">${u.anfragen}</div><div class="kpi-label">Anfragen verschickt</div></div></div>
@@ -297,6 +299,7 @@ async function renderDashboard() {
         </div>
       </div>
     </div>`;
+  $("#automatik-kopieren")?.addEventListener("click", () => sicher(() => navigator.clipboard.writeText(u.automatik.befehl), "Befehl kopiert"));
 }
 function zeileWohnung(w) {
   return `<div class="zeile">

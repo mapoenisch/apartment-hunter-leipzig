@@ -114,6 +114,32 @@ python run.py
 Ergebnis: `dashboard/index.html` (im Browser öffnen), plus Terminal-Zusammenfassung
 der neuen Treffer und etwaiger Fehler pro Quelle.
 
+## Tägliche Suche mit Mitteilung
+
+Einschalten, ohne Uhrzeit um 08:00 Uhr:
+
+```bash
+starter/automatik.sh an 08:00
+```
+
+Findet der Lauf neue passende Wohnungen, zeigt macOS eine Mitteilung. Ausschalten:
+
+```bash
+starter/automatik.sh aus
+```
+
+Ob die Suche eingeschaltet ist, steht im Dashboard und hier:
+
+```bash
+starter/automatik.sh status
+```
+
+- Schläft der Mac zur eingestellten Zeit, holt macOS den Lauf nach dem Aufwachen nach.
+  Ist der Mac ausgeschaltet, fällt der Lauf aus.
+- Das Protokoll steht in `data/automatik.log`.
+- Kommt keine Mitteilung an: Systemeinstellungen → Mitteilungen → „Skripteditor“ erlauben.
+- Hast du den Projektordner verschoben oder umbenannt, schalte die Suche dort neu ein.
+
 ## Aktueller Stand
 
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
