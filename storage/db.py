@@ -32,9 +32,13 @@ CREATE TABLE IF NOT EXISTS listings (
     status_quelle TEXT,
     score REAL,
     score_details TEXT,
+    verfuegbar_ab TEXT,
     UNIQUE(source, external_id)
 );
 """
+
+# Später dazugekommene Spalten. Ältere Datenbanken bekommen sie beim Öffnen ergänzt.
+NEUE_SPALTEN = {"verfuegbar_ab": "TEXT"}
 
 
 @contextmanager
@@ -51,6 +55,9 @@ def get_connection(db_path: Path = DEFAULT_DB_PATH):
                 "UPDATE listings SET status_quelle = 'manuell' "
                 "WHERE status IN ('beworben', 'besichtigung', 'zugesagt', 'abgesagt')"
             )
+        for name, typ in NEUE_SPALTEN.items():
+            if name not in spalten:
+                conn.execute(f"ALTER TABLE listings ADD COLUMN {name} {typ}")
         yield conn
         conn.commit()
     finally:
@@ -65,20 +72,23 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
 
     ausstattung_json = json.dumps(listing.ausstattung)
     gefunden_am = (listing.gefunden_am or datetime.now()).isoformat()
+    verfuegbar_ab = listing.verfuegbar_ab.isoformat() if listing.verfuegbar_ab else None
 
     if existing is None:
         conn.execute(
             """INSERT INTO listings
                (source, external_id, title, address, stadtteil, kaltmiete, nebenkosten,
                 warmmiete, kaution, groesse_m2, zimmer, ausstattung, vermietertyp,
-                genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status,
+                verfuegbar_ab)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 listing.source, listing.external_id, listing.title, listing.address,
                 listing.stadtteil, listing.kaltmiete, listing.nebenkosten, listing.warmmiete,
                 listing.kaution, listing.groesse_m2, listing.zimmer, ausstattung_json,
                 listing.vermietertyp, listing.genossenschaftsanteil_eur,
                 int(listing.wbs_pflicht), listing.link, gefunden_am, listing.status,
+                verfuegbar_ab,
             ),
         )
         return True
@@ -86,13 +96,13 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
     conn.execute(
         """UPDATE listings SET title=?, address=?, stadtteil=?, kaltmiete=?, nebenkosten=?,
            warmmiete=?, kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, vermietertyp=?,
-           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=? WHERE id=?""",
+           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=?, verfuegbar_ab=? WHERE id=?""",
         (
             listing.title, listing.address, listing.stadtteil, listing.kaltmiete,
             listing.nebenkosten, listing.warmmiete, listing.kaution, listing.groesse_m2,
             listing.zimmer, ausstattung_json, listing.vermietertyp,
             listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht), listing.link,
-            existing["id"],
+            verfuegbar_ab, existing["id"],
         ),
     )
     return False

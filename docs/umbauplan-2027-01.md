@@ -124,7 +124,7 @@ def bestimme_status(alt: str, quelle: str | None, ausschlussgrund: str | None) -
 - `SourceAdapter.warm_max: float | None = None`; `run()` setzt den Wert vor dem Abruf auf `kriterien["mietobergrenze_warm"]`. Darin steckt bereits die Einstellung aus dem Cockpit oder der YAML-Standard.
 - `_volltext_feld(volltext: str, label: str) -> str | None` in `lwb.py`: liefert die nächste nicht leere Zeile nach der Zeile, die genau `label` lautet.
 
-- [ ] Test `test_lwb_liest_volltext` mit diesem echten Aufbau:
+- [x] Test `test_lwb_liest_volltext` mit diesem echten Aufbau:
 
 ```python
 VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWohnfläche\n50,00 m²\n"
@@ -133,15 +133,15 @@ VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWoh
 #           address == "Siegfriedstr. 8, 04279 Leipzig"
 ```
 
-- [ ] Test `test_parse_datum`: „sofort“ → heute, „01.02.2027“ → 2027-02-01, „nach Vereinbarung“, leer und `None` → `None`.
-- [ ] Test `test_filter_verfuegbar`: Grenze 2027-02-01; Wohnung ab 2027-03-01 wird aussortiert, ab 2027-01-15 und ohne Datum bleiben.
-- [ ] Test `test_lwb_nutzt_mietgrenze`: Die Zahl im Suchfeld „Gesamtmiete bis“ entspricht `warm_max`. Dazu den Suchwert in `_suchgrenze(self) -> str` auslagern.
-- [ ] Modell, Spalte, `INSERT` und `UPDATE` in `upsert_listing` ergänzen. Test: Eine alte Datenbank ohne Spalte öffnet sich, und alle Zeilen bleiben.
-- [ ] LWB umsetzen. Adresse und Wohnfläche zusätzlich in die Stabilitätsprüfung (`_stabilitaets_werte`) aufnehmen, sonst landen Angaben der vorigen Wohnung bei der nächsten.
-- [ ] BGL und VLW: Datum aus den schon ausgelesenen `details` übernehmen, Groß-/Kleinschreibung der Bezeichnung ignorieren.
-- [ ] Hinweistext im Suchformular: „BGL, VLW und LWB nennen ein Einzugsdatum. Wohnungen ohne Angabe bleiben in der Liste.“ In den Ergebnissen „frei ab TT.MM.JJJJ“ zeigen.
-- [ ] Echter Suchlauf mit BGL, VLW und LWB bei „mindestens 3 Zimmer“.
-- [ ] Commit: `fix(lwb): Zimmer, Größe, Adresse und Einzugsdatum auslesen, Mietgrenze übernehmen`
+- [x] Test `test_parse_datum`: „sofort“ → heute, „01.02.2027“ → 2027-02-01, „nach Vereinbarung“, leer und `None` → `None`.
+- [x] Test `test_filter_verfuegbar`: Grenze 2027-02-01; Wohnung ab 2027-03-01 wird aussortiert, ab 2027-01-15 und ohne Datum bleiben.
+- [x] Test `test_lwb_nutzt_mietgrenze`: Die Zahl im Suchfeld „Gesamtmiete bis“ entspricht `warm_max`. Dazu den Suchwert in `_suchgrenze(self) -> str` auslagern.
+- [x] Modell, Spalte, `INSERT` und `UPDATE` in `upsert_listing` ergänzen. Test: Eine alte Datenbank ohne Spalte öffnet sich, und alle Zeilen bleiben.
+- [x] LWB umsetzen. Adresse und Wohnfläche zusätzlich in die Stabilitätsprüfung (`_stabilitaets_werte`) aufnehmen, sonst landen Angaben der vorigen Wohnung bei der nächsten.
+- [x] BGL und VLW: Datum aus den schon ausgelesenen `details` übernehmen, Groß-/Kleinschreibung der Bezeichnung ignorieren.
+- [x] Hinweistext im Suchformular: „BGL, VLW und LWB nennen ein Einzugsdatum. Wohnungen ohne Angabe bleiben in der Liste.“ In den Ergebnissen „frei ab TT.MM.JJJJ“ zeigen.
+- [x] Echter Suchlauf mit BGL, VLW und LWB bei „mindestens 3 Zimmer“.
+- [x] Commit: `fix(lwb): Zimmer, Größe, Adresse und Einzugsdatum auslesen, Mietgrenze übernehmen`
 
 **Fertig, wenn:** „mindestens 3 Zimmer“ keine 1-Raum-Wohnung zeigt, mindestens 90 % der LWB-Treffer Zimmer, Größe und Adresse haben und eine Grenze von 800 € auch LWB-Angebote über 650 € liefert, sofern es welche gibt.
 

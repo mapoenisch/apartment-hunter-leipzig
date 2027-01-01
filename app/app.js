@@ -354,7 +354,7 @@ async function renderFinden() {
                 </div>`).join("")}</div>
             </fieldset>
           </form>
-          <p class="small muted">Die Verfügbarkeit liefern die Quellen bisher nicht mit – der Filter greift nur bei Inseraten mit Datum. Inserate ohne Angabe (z. B. ohne Zimmerzahl) werden nie aussortiert.</p>
+          <p class="small muted">BGL, VLW und LWB nennen ein Einzugsdatum. Wohnungen ohne Angabe bleiben in der Liste.</p>
         </div>
       </div>
       <div class="einst-spalte sticky">
@@ -519,7 +519,7 @@ function zeichneTabelle() {
       <td class="check-spalte"><input type="checkbox" class="zeile-check" data-waehlen="${w.id}" ${gewaehlt ? "checked" : ""} aria-label="${esc(w.title)} auswählen"></td>
       <td>${w.id}</td>
       <td><button type="button" class="score-btn" data-score="${w.id}" aria-label="Score ${w.score != null ? Math.round(w.score) : "unbekannt"} – Aufschlüsselung anzeigen"><span class="score-mini ${scoreKlasse(w.score ?? 0)}">${w.score != null ? Math.round(w.score) : "–"}</span>${ICON.frage.replace("<svg", '<svg class="frage"')}</button></td>
-      <td class="titel"><a href="${safeUrl(w.link)}" target="_blank" rel="noopener">${esc(w.title)}</a><div class="small muted">${esc(w.address || "")}</div>
+      <td class="titel"><a href="${safeUrl(w.link)}" target="_blank" rel="noopener">${esc(w.title)}</a><div class="small muted">${esc([w.address, w.verfuegbar_ab && `frei ab ${fmtDatum(w.verfuegbar_ab, false)}`].filter(Boolean).join(" · "))}</div>
         ${w.status === "aussortiert" && w.score_details?.ausschlussgrund ? `<div class="small warn-text">${esc(w.score_details.ausschlussgrund)}</div>` : ""}
         ${w.status !== "aussortiert" && w.score_details?.hinweis ? `<div class="small warn-text">Passt nicht mehr zu deinen Filtern: ${esc(w.score_details.hinweis.replace(/^Sucheinstellung: /, ""))}</div>` : ""}</td>
       <td>${esc(w.stadtteil || "–")}</td>

@@ -1,15 +1,17 @@
+import math
 import re
 import time
+from datetime import date
 
 from adapters.base import SourceAdapter
 from adapters.browser_utils import launch_page
+from adapters.felder import parse_datum, parse_zahl
 from models import Listing
 
 SEARCH_URL = (
     "https://portal1s.easysquare.com/meinelwb/index.html"
     "?deeplink=%2FESQ_IA_REOBJ%2FESQ_VM_REOBJ_ALL"
 )
-MAX_WARMMIETE = 650
 AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 MIETOBJEKTNUMMER_LABEL = "Mietobjektnummer (Angebotsobjekt)"
 # Diese Felder aktualisieren sich live gegen die echte Seite verifiziert
@@ -18,6 +20,8 @@ MIETOBJEKTNUMMER_LABEL = "Mietobjektnummer (Angebotsobjekt)"
 # gelisteten Felder warten, nicht nur auf die Mietobjektnummer, sonst kann sie
 # eine neue Nummer mit noch alten Preis-/Stadtteil-Werten kombinieren.
 STABILITAETS_FELDER = (MIETOBJEKTNUMMER_LABEL, "Gesamtmiete", "Kaltmiete", "Stadtteil")
+# Diese Angaben stehen nur im Kopf des Detail-Panels, ohne eigene Überschrift.
+VOLLTEXT_FELDER = ("Wohnfläche", "Zimmer", "Verfügbar ab")
 
 _DETAIL_EXTRACTION_JS = """
 () => {
@@ -46,7 +50,7 @@ class LwbAdapter(SourceAdapter):
         with launch_page() as page:
             page.goto(SEARCH_URL, timeout=30000)
             page.get_by_role("button", name="Ich suche eine Wohnung", exact=False).first.click()
-            page.locator("text=Gesamtmiete bis").locator("xpath=following::input[1]").fill(str(MAX_WARMMIETE))
+            page.locator("text=Gesamtmiete bis").locator("xpath=following::input[1]").fill(self._suchgrenze())
             page.get_by_role("button", name="Suchen").click()
             page.wait_for_selector(".formitem-generic", timeout=30000)
 
@@ -67,9 +71,30 @@ class LwbAdapter(SourceAdapter):
                     continue
         return listings
 
+    def _suchgrenze(self) -> str:
+        """Wert für „Gesamtmiete bis“: auf volle Euro aufgerundet, ohne Grenze leer."""
+        return "" if self.warm_max is None else str(math.ceil(self.warm_max))
+
+
+def _volltext_feld(volltext: str, label: str) -> str | None:
+    """Nächste nicht leere Zeile nach der Zeile, die genau `label` lautet."""
+    zeilen = [zeile.strip() for zeile in volltext.splitlines() if zeile.strip()]
+    return next((wert for name, wert in zip(zeilen, zeilen[1:]) if name == label), None)
+
+
+def _adresse(volltext: str) -> str:
+    """„Siegfriedstr. 8, 04279 Leipzig“ aus der Kopfzeile, ohne die Lage im Haus."""
+    treffer = re.search(r"^[^\n,]+, *\d{5} [^\n,]+", volltext, re.MULTILINE)
+    return treffer.group().strip() if treffer else ""
+
 
 def _stabilitaets_werte(rohdaten: dict) -> tuple:
-    return tuple(rohdaten["felder"].get(feld) for feld in STABILITAETS_FELDER)
+    volltext = rohdaten.get("volltext", "")
+    return (
+        *(rohdaten["felder"].get(feld) for feld in STABILITAETS_FELDER),
+        _adresse(volltext),
+        *(_volltext_feld(volltext, feld) for feld in VOLLTEXT_FELDER),
+    )
 
 
 def _warte_auf_stabiles_detail(page, vorherige_werte: tuple | None, timeout_s: float = 20.0, poll_s: float = 0.25) -> dict:
@@ -122,7 +147,8 @@ def _build_listing(rohdaten: dict) -> Listing:
         else felder.get("Mietobjektnummer (Angebotsobjekt)", rohdaten["title"])
     )
 
-    volltext = f"{rohdaten['title']} {rohdaten.get('volltext', '')}"
+    detailtext = rohdaten.get("volltext", "")
+    volltext = f"{rohdaten['title']} {detailtext}"
     ausstattung = [
         merkmal for merkmal in AUSSTATTUNGS_KEYWORDS
         if re.search(rf"\b{merkmal}\b", volltext, re.IGNORECASE)
@@ -140,7 +166,7 @@ def _build_listing(rohdaten: dict) -> Listing:
         source="lwb",
         external_id=external_id,
         title=rohdaten["title"],
-        address="",
+        address=_adresse(detailtext),
         stadtteil=felder.get("Stadtteil", ""),
         kaltmiete=kaltmiete,
         link=rohdaten["link"],
@@ -148,6 +174,9 @@ def _build_listing(rohdaten: dict) -> Listing:
         nebenkosten=nebenkosten,
         warmmiete=warmmiete,
         kaution=kaution,
+        groesse_m2=parse_zahl(_volltext_feld(detailtext, "Wohnfläche")),
+        zimmer=parse_zahl(_volltext_feld(detailtext, "Zimmer")),
         ausstattung=ausstattung,
         wbs_pflicht=wbs_pflicht,
+        verfuegbar_ab=parse_datum(_volltext_feld(detailtext, "Verfügbar ab"), date.today()),
     )

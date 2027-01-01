@@ -100,6 +100,7 @@ def run(
                 abgebrochen = True
                 break
             try:
+                adapter.warm_max = kriterien.get("mietobergrenze_warm")
                 listings = adapter.fetch_listings()
             except Exception as exc:
                 fehler.append(f"{name}: {exc}")

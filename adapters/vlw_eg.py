@@ -1,5 +1,6 @@
 import re
 import time
+from datetime import date
 from urllib.parse import unquote, urljoin
 
 import requests
@@ -7,6 +8,7 @@ from bs4 import BeautifulSoup
 
 from adapters.base import SourceAdapter
 from adapters.browser_utils import USER_AGENT
+from adapters.felder import finde_feld, parse_datum
 from models import Listing
 
 SEARCH_URL = "https://www.vlw-eg.de/ueber-uns/wohnungsangebote/"
@@ -104,6 +106,7 @@ class VlwEgAdapter(SourceAdapter):
             ausstattung=ausstattung,
             genossenschaftsanteil_eur=genossenschaftsanteil,
             wbs_pflicht=wbs_pflicht,
+            verfuegbar_ab=parse_datum(finde_feld(details, "Bezugsfrei ab"), date.today()),
         )
 
     @staticmethod

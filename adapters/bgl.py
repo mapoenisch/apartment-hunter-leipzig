@@ -1,5 +1,6 @@
 import re
 import time
+from datetime import date
 from urllib.parse import urljoin
 
 import requests
@@ -7,6 +8,7 @@ from bs4 import BeautifulSoup
 
 from adapters.base import SourceAdapter
 from adapters.browser_utils import USER_AGENT
+from adapters.felder import finde_feld, parse_datum
 from models import Listing
 from stadtteile import bestimme_stadtteil
 
@@ -99,6 +101,7 @@ class BglAdapter(SourceAdapter):
             zimmer=zimmer,
             ausstattung=ausstattung,
             wbs_pflicht=wbs_pflicht,
+            verfuegbar_ab=parse_datum(finde_feld(details, "verfügbar ab"), date.today()),
         )
 
     @staticmethod
