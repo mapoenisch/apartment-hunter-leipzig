@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS listings (
     verfuegbar_ab TEXT,
     zuletzt_gesehen TEXT,
     fehlt_laeufe INTEGER NOT NULL DEFAULT 0,
+    kontakt_email TEXT,
     UNIQUE(source, external_id)
 );
 """
@@ -44,6 +45,7 @@ NEUE_SPALTEN = {
     "verfuegbar_ab": "TEXT",
     "zuletzt_gesehen": "TEXT",
     "fehlt_laeufe": "INTEGER NOT NULL DEFAULT 0",
+    "kontakt_email": "TEXT",
 }
 
 # So viele Läufe hintereinander muss eine Wohnung fehlen, bis sie als „nicht mehr online“ gilt.
@@ -91,15 +93,15 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
                (source, external_id, title, address, stadtteil, kaltmiete, nebenkosten,
                 warmmiete, kaution, groesse_m2, zimmer, ausstattung, vermietertyp,
                 genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status,
-                verfuegbar_ab, zuletzt_gesehen)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                verfuegbar_ab, zuletzt_gesehen, kontakt_email)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 listing.source, listing.external_id, listing.title, listing.address,
                 listing.stadtteil, listing.kaltmiete, listing.nebenkosten, listing.warmmiete,
                 listing.kaution, listing.groesse_m2, listing.zimmer, ausstattung_json,
                 listing.vermietertyp, listing.genossenschaftsanteil_eur,
                 int(listing.wbs_pflicht), listing.link, gefunden_am, listing.status,
-                verfuegbar_ab, jetzt,
+                verfuegbar_ab, jetzt, listing.kontakt_email,
             ),
         )
         return True
@@ -108,13 +110,13 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
         """UPDATE listings SET title=?, address=?, stadtteil=?, kaltmiete=?, nebenkosten=?,
            warmmiete=?, kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, vermietertyp=?,
            genossenschaftsanteil_eur=?, wbs_pflicht=?, link=?, verfuegbar_ab=?,
-           zuletzt_gesehen=?, fehlt_laeufe=0 WHERE id=?""",
+           zuletzt_gesehen=?, kontakt_email=?, fehlt_laeufe=0 WHERE id=?""",
         (
             listing.title, listing.address, listing.stadtteil, listing.kaltmiete,
             listing.nebenkosten, listing.warmmiete, listing.kaution, listing.groesse_m2,
             listing.zimmer, ausstattung_json, listing.vermietertyp,
             listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht), listing.link,
-            verfuegbar_ab, jetzt, existing["id"],
+            verfuegbar_ab, jetzt, listing.kontakt_email, existing["id"],
         ),
     )
     return False

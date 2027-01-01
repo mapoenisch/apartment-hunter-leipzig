@@ -81,19 +81,22 @@ async function sicher(fn, erfolg) {
   try { const r = await fn(); if (erfolg) toast(erfolg); return r; }
   catch (e) { toast(e.message, true); return null; }
 }
-/* Eigener Bestätigungsdialog statt window.confirm() – passt zur Welt, fokussiert „Abbrechen“. */
-function bestaetigen(titel, text, { ja = "Bestätigen", gefahr = false } = {}) {
+/* Eigene Rückfrage statt window.confirm() – passt zur Welt, fokussiert den ersten, sicheren Knopf.
+   knoepfe: [[antwort, beschriftung, klasse?]]. Schließen per Escape zählt als erste Antwort. */
+function fragen(titel, text, knoepfe) {
   const d = $("#bestaetigen");
   d.innerHTML = `<div class="dialog-body"><h2 id="bestaetigen-titel">${esc(titel)}</h2><p class="muted" style="margin:0">${esc(text)}</p></div>
-    <div class="dialog-foot"><button class="btn" value="nein" data-antwort="nein">Abbrechen</button><button class="btn ${gefahr ? "btn-gefahr" : "btn-primary"}" data-antwort="ja">${esc(ja)}</button></div>`;
+    <div class="dialog-foot">${knoepfe.map(([wert, label, klasse = ""]) => `<button class="btn ${klasse}" data-antwort="${wert}">${esc(label)}</button>`).join("")}</div>`;
   return new Promise((ok) => {
-    let antwort = false;
-    $$("[data-antwort]", d).forEach((b) => b.addEventListener("click", () => { antwort = b.dataset.antwort === "ja"; d.close(); }));
+    let antwort = knoepfe[0][0];
+    $$("[data-antwort]", d).forEach((b) => b.addEventListener("click", () => { antwort = b.dataset.antwort; d.close(); }));
     d.addEventListener("close", () => ok(antwort), { once: true });
     d.showModal();
-    $('[data-antwort="nein"]', d).focus();
+    $("[data-antwort]", d).focus();
   });
 }
+const bestaetigen = async (titel, text, { ja = "Bestätigen", gefahr = false } = {}) =>
+  (await fragen(titel, text, [["nein", "Abbrechen"], ["ja", ja, gefahr ? "btn-gefahr" : "btn-primary"]])) === "ja";
 function dateiLesen(datei) {
   return new Promise((ok, fehler) => {
     const r = new FileReader();
@@ -190,9 +193,30 @@ function beobachteLauf() {
 
 /* ---------- Router ---------- */
 const VIEWS = { dashboard: renderDashboard, finden: renderFinden, ergebnisse: renderErgebnisse, followup: renderFollowup, verlauf: renderVerlauf, profil: renderProfil };
+/* Ungespeicherte Eingaben im Profil: vor dem Wechsel nachfragen. Solange die Frage offen ist,
+   zeigt die Adresse weiter auf das Profil – „Hier bleiben“ lässt damit alles, wie es war. */
+async function darfWechseln() {
+  const ziel = location.href;
+  history.replaceState(null, "", "#profil");
+  if (state.frageOffen) return false;
+  state.frageOffen = true;
+  const antwort = await fragen("Änderungen im Profil speichern?", "Du hast Eingaben, die noch nicht gespeichert sind.",
+    [["bleiben", "Hier bleiben"], ["verwerfen", "Verwerfen"], ["speichern", "Speichern", "btn-primary"]]);
+  state.frageOffen = false;
+  if (antwort === "bleiben" || (antwort === "speichern" && !(await state.profilSpeichern()))) return false;
+  state.ungespeichert = null;
+  history.replaceState(null, "", ziel);
+  return true;
+}
+window.addEventListener("beforeunload", (e) => { if (state.ungespeichert?.()) e.preventDefault(); });
 async function route({ fokus = false } = {}) {
   const name = (location.hash || "#dashboard").slice(1).split("?")[0];
   const view = VIEWS[name] ? name : "dashboard";
+  if (state.ungespeichert?.()) {
+    if (view === "profil") return; // z. B. nach einem Suchlauf: neu zeichnen würde die Eingaben verwerfen
+    if (!(await darfWechseln())) return;
+  }
+  if (view !== "profil") state.ungespeichert = null;
   if (view !== "finden") state.suchForm = null;
   $$("#nav a").forEach((a) => (a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   sidebarZu();
@@ -633,7 +657,9 @@ function mailDialog(id) {
     <div class="dialog-body">
       <h2>Anfrage per Apple Mail</h2>
       <p class="muted" style="margin:0">${esc(w.title || "")}</p>
-      <label class="feld">Empfänger <span class="feld-hinweis">(optional – die Quellen liefern keine Mailadresse)</span><input id="m-an" type="email" placeholder="vermietung@…" autocomplete="off"></label>
+      <label class="feld">Empfänger <span class="feld-hinweis">${w.kontakt_email ? "(aus dem Inserat, änderbar)" : "(optional)"}</span><input id="m-an" type="email" placeholder="vermietung@…" autocomplete="off" value="${esc(w.kontakt_email || "")}"></label>
+      ${w.kontakt_email ? "" : `<div class="hinweis info" style="margin:0">${ICON.alert}<div>Diese Quelle nennt keine Mailadresse. Nutze das Kontaktformular im Inserat.
+        <div style="margin-top:8px"><a class="btn btn-sm" href="${safeUrl(w.link)}" target="_blank" rel="noopener">${ICON.ext}Inserat öffnen</a></div></div></div>`}
       <label class="toggle"><input type="checkbox" id="m-beworben" checked>Status danach auf „angefragt“ setzen</label>
       <label class="toggle"><input type="checkbox" id="m-jobcenter" ${jobcenterVorschlag ? "checked" : ""}>Satz zur Mietübernahme durch das Jobcenter anfügen</label>
       <p class="small muted" style="margin:0">Der Text kommt aus deiner Mail-Vorlage im Profil. Apple Mail öffnet einen Entwurf – abschicken tust du selbst.</p>
@@ -970,14 +996,18 @@ async function renderProfil() {
     </div>`;
   const pForm = $("#p-form");
   let pStand = JSON.stringify(Object.fromEntries(new FormData(pForm)));
-  const pMarkieren = () => { $("#p-ungespeichert").hidden = JSON.stringify(Object.fromEntries(new FormData(pForm))) === pStand; };
+  const pMarkieren = () => { $("#p-ungespeichert").hidden = !state.ungespeichert(); };
+  state.ungespeichert = () => JSON.stringify(Object.fromEntries(new FormData(pForm))) !== pStand;
   pForm.addEventListener("input", pMarkieren);
   pForm.addEventListener("change", pMarkieren);
   const pSpeichern = async (ev) => {
     ev?.preventDefault();
     const daten = Object.fromEntries(new FormData(pForm));
-    if (await sicher(() => api("/api/profil", daten), "Profil gespeichert")) { pStand = JSON.stringify(daten); pMarkieren(); ladeBadges(); }
+    if (!(await sicher(() => api("/api/profil", daten), "Profil gespeichert"))) return false;
+    pStand = JSON.stringify(daten); pMarkieren(); ladeBadges();
+    return true;
   };
+  state.profilSpeichern = () => pSpeichern();
   $("#p-speichern").addEventListener("click", pSpeichern);
   pForm.addEventListener("submit", pSpeichern);
   $("#unt-liste").addEventListener("change", async (e) => {

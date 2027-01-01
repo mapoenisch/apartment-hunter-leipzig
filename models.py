@@ -22,6 +22,7 @@ class Listing:
     wbs_pflicht: bool = False
     erstinserat_datum: date | None = None
     verfuegbar_ab: date | None = None
+    kontakt_email: str | None = None
     gefunden_am: datetime | None = None
     status: str = "neu"
     score: float | None = None

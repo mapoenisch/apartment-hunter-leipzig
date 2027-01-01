@@ -109,7 +109,14 @@ class VlwEgAdapter(SourceAdapter):
             genossenschaftsanteil_eur=genossenschaftsanteil,
             wbs_pflicht=wbs_pflicht,
             verfuegbar_ab=parse_datum(finde_feld(details, "Bezugsfrei ab"), date.today()),
+            kontakt_email=self._mailadresse(soup),
         )
+
+    @staticmethod
+    def _mailadresse(soup: BeautifulSoup) -> str | None:
+        link = soup.select_one('a[href^="mailto:"]')
+        adresse = unquote(link["href"].removeprefix("mailto:").split("?")[0]).strip() if link else ""
+        return adresse if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", adresse) else None
 
     @staticmethod
     def _parse_detail_items(soup: BeautifulSoup) -> dict:

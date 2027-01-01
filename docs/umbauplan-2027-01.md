@@ -205,11 +205,11 @@ Die Automatik schaltet Marc selbst ein. Der Umbau legt keinen Zeitplan ungefragt
 
 **Schnittstelle:** `Listing.kontakt_email: str | None = None`, Spalte `kontakt_email TEXT`. In `app.js` ein `state.ungespeichert: () => boolean`, das `route()` vor dem Wechsel prüft.
 
-- [ ] Test: VLW-Detailseite mit `mailto:info@vlw-eg.de` → Adresse gespeichert; ohne `mailto:` → `None`.
-- [ ] Anfrage-Dialog: bekannte Adresse eintragen, änderbar lassen. Ohne Adresse: „Diese Quelle nennt keine Mailadresse. Nutze das Kontaktformular im Inserat.“ mit Knopf „Inserat öffnen“.
-- [ ] Profil: Bei ungespeicherten Änderungen vor dem Wechsel „Speichern“, „Verwerfen“ oder „Hier bleiben“ anbieten. Beim Schließen des Tabs die Warnung des Browsers (`beforeunload`) nutzen.
-- [ ] Im Browser prüfen: Wechsel per Klick, per Zurück-Taste und per Tastatur. „Hier bleiben“ erhält Adresse und Eingaben.
-- [ ] Commit: `feat(cockpit): Empfänger vorbelegen und vor Datenverlust warnen`
+- [x] Test: VLW-Detailseite mit `mailto:info@vlw-eg.de` → Adresse gespeichert; ohne `mailto:` → `None`.
+- [x] Anfrage-Dialog: bekannte Adresse eintragen, änderbar lassen. Ohne Adresse: „Diese Quelle nennt keine Mailadresse. Nutze das Kontaktformular im Inserat.“ mit Knopf „Inserat öffnen“.
+- [x] Profil: Bei ungespeicherten Änderungen vor dem Wechsel „Speichern“, „Verwerfen“ oder „Hier bleiben“ anbieten. Beim Schließen des Tabs die Warnung des Browsers (`beforeunload`) nutzen.
+- [x] Im Browser prüfen: Wechsel per Klick, per Zurück-Taste und per Tastatur. „Hier bleiben“ erhält Adresse und Eingaben.
+- [x] Commit: `feat(cockpit): Empfänger vorbelegen und vor Datenverlust warnen`
 
 **Fertig, wenn:** Eine VLW-Anfrage mit Empfänger öffnet und keine Profileingabe ohne Rückfrage verloren geht.
 
