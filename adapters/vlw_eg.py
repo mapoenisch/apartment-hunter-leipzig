@@ -1,12 +1,14 @@
 import re
 import time
+from datetime import date
 from urllib.parse import unquote, urljoin
 
 import requests
 from bs4 import BeautifulSoup
 
-from adapters.base import SourceAdapter
+from adapters.base import SourceAdapter, ist_stoerung
 from adapters.browser_utils import USER_AGENT
+from adapters.felder import finde_feld, parse_datum
 from models import Listing
 
 SEARCH_URL = "https://www.vlw-eg.de/ueber-uns/wohnungsangebote/"
@@ -16,6 +18,8 @@ AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 
 class VlwEgAdapter(SourceAdapter):
     def fetch_listings(self) -> list[Listing]:
+        self.unvollstaendig = False
+        self.unlesbar = set()
         response = requests.get(SEARCH_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
         response.raise_for_status()
 
@@ -34,6 +38,9 @@ class VlwEgAdapter(SourceAdapter):
                 )
             except Exception as exc:
                 print(f"VLW eG: Inserat {item['external_id']} übersprungen: {exc}")
+                self.unvollstaendig = self.unvollstaendig or ist_stoerung(exc)
+                if not isinstance(exc, requests.RequestException):
+                    self.unlesbar.add(item["external_id"])
                 continue
             listings.append(listing)
         return listings
@@ -104,7 +111,15 @@ class VlwEgAdapter(SourceAdapter):
             ausstattung=ausstattung,
             genossenschaftsanteil_eur=genossenschaftsanteil,
             wbs_pflicht=wbs_pflicht,
+            verfuegbar_ab=parse_datum(finde_feld(details, "Bezugsfrei ab"), date.today()),
+            kontakt_email=self._mailadresse(soup),
         )
+
+    @staticmethod
+    def _mailadresse(soup: BeautifulSoup) -> str | None:
+        link = soup.select_one('a[href^="mailto:"]')
+        adresse = unquote(link["href"].removeprefix("mailto:").split("?")[0]).strip() if link else ""
+        return adresse if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", adresse) else None
 
     @staticmethod
     def _parse_detail_items(soup: BeautifulSoup) -> dict:

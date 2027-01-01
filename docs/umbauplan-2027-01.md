@@ -124,7 +124,7 @@ def bestimme_status(alt: str, quelle: str | None, ausschlussgrund: str | None) -
 - `SourceAdapter.warm_max: float | None = None`; `run()` setzt den Wert vor dem Abruf auf `kriterien["mietobergrenze_warm"]`. Darin steckt bereits die Einstellung aus dem Cockpit oder der YAML-Standard.
 - `_volltext_feld(volltext: str, label: str) -> str | None` in `lwb.py`: liefert die nächste nicht leere Zeile nach der Zeile, die genau `label` lautet.
 
-- [ ] Test `test_lwb_liest_volltext` mit diesem echten Aufbau:
+- [x] Test `test_lwb_liest_volltext` mit diesem echten Aufbau:
 
 ```python
 VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWohnfläche\n50,00 m²\n"
@@ -133,15 +133,15 @@ VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWoh
 #           address == "Siegfriedstr. 8, 04279 Leipzig"
 ```
 
-- [ ] Test `test_parse_datum`: „sofort“ → heute, „01.02.2027“ → 2027-02-01, „nach Vereinbarung“, leer und `None` → `None`.
-- [ ] Test `test_filter_verfuegbar`: Grenze 2027-02-01; Wohnung ab 2027-03-01 wird aussortiert, ab 2027-01-15 und ohne Datum bleiben.
-- [ ] Test `test_lwb_nutzt_mietgrenze`: Die Zahl im Suchfeld „Gesamtmiete bis“ entspricht `warm_max`. Dazu den Suchwert in `_suchgrenze(self) -> str` auslagern.
-- [ ] Modell, Spalte, `INSERT` und `UPDATE` in `upsert_listing` ergänzen. Test: Eine alte Datenbank ohne Spalte öffnet sich, und alle Zeilen bleiben.
-- [ ] LWB umsetzen. Adresse und Wohnfläche zusätzlich in die Stabilitätsprüfung (`_stabilitaets_werte`) aufnehmen, sonst landen Angaben der vorigen Wohnung bei der nächsten.
-- [ ] BGL und VLW: Datum aus den schon ausgelesenen `details` übernehmen, Groß-/Kleinschreibung der Bezeichnung ignorieren.
-- [ ] Hinweistext im Suchformular: „BGL, VLW und LWB nennen ein Einzugsdatum. Wohnungen ohne Angabe bleiben in der Liste.“ In den Ergebnissen „frei ab TT.MM.JJJJ“ zeigen.
-- [ ] Echter Suchlauf mit BGL, VLW und LWB bei „mindestens 3 Zimmer“.
-- [ ] Commit: `fix(lwb): Zimmer, Größe, Adresse und Einzugsdatum auslesen, Mietgrenze übernehmen`
+- [x] Test `test_parse_datum`: „sofort“ → heute, „01.02.2027“ → 2027-02-01, „nach Vereinbarung“, leer und `None` → `None`.
+- [x] Test `test_filter_verfuegbar`: Grenze 2027-02-01; Wohnung ab 2027-03-01 wird aussortiert, ab 2027-01-15 und ohne Datum bleiben.
+- [x] Test `test_lwb_nutzt_mietgrenze`: Die Zahl im Suchfeld „Gesamtmiete bis“ entspricht `warm_max`. Dazu den Suchwert in `_suchgrenze(self) -> str` auslagern.
+- [x] Modell, Spalte, `INSERT` und `UPDATE` in `upsert_listing` ergänzen. Test: Eine alte Datenbank ohne Spalte öffnet sich, und alle Zeilen bleiben.
+- [x] LWB umsetzen. Adresse und Wohnfläche zusätzlich in die Stabilitätsprüfung (`_stabilitaets_werte`) aufnehmen, sonst landen Angaben der vorigen Wohnung bei der nächsten.
+- [x] BGL und VLW: Datum aus den schon ausgelesenen `details` übernehmen, Groß-/Kleinschreibung der Bezeichnung ignorieren.
+- [x] Hinweistext im Suchformular: „BGL, VLW und LWB nennen ein Einzugsdatum. Wohnungen ohne Angabe bleiben in der Liste.“ In den Ergebnissen „frei ab TT.MM.JJJJ“ zeigen.
+- [x] Echter Suchlauf mit BGL, VLW und LWB bei „mindestens 3 Zimmer“.
+- [x] Commit: `fix(lwb): Zimmer, Größe, Adresse und Einzugsdatum auslesen, Mietgrenze übernehmen`
 
 **Fertig, wenn:** „mindestens 3 Zimmer“ keine 1-Raum-Wohnung zeigt, mindestens 90 % der LWB-Treffer Zimmer, Größe und Adresse haben und eine Grenze von 800 € auch LWB-Angebote über 650 € liefert, sofern es welche gibt.
 
@@ -160,10 +160,10 @@ VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWoh
 
 **Regel:** Erst wenn eine Wohnung in **zwei** Läufen hintereinander fehlt, gilt sie als „nicht mehr online“. Der Status bleibt dabei unverändert. Taucht sie wieder auf, springt der Zähler auf 0. Nicht abgeglichen wird bei Abbruch, Fehler, 0 gelieferten Inseraten oder wenn die Wohnung teurer ist als die aktuelle Suchgrenze.
 
-- [ ] Tests: ein Lauf ohne die Wohnung → Zähler 1, noch online; zwei Läufe → nicht mehr online; wieder da → 0; 0 Inserate → keine Änderung und Hinweis „lwb: keine Inserate geliefert, Bestand nicht abgeglichen“; beworbene Wohnung für 700 € bei Grenze 600 € → keine Änderung; Immowelt → keine Änderung.
-- [ ] Spalten, Funktion und Aufruf nach jeder erfolgreich gelesenen Quelle einbauen.
-- [ ] Oberfläche: Marke „nicht mehr online“ mit „zuletzt gesehen am …“. Wohnungen mit Status „neu“ und dieser Marke erscheinen nur unter „alle inkl. aussortiert“. Beworbene bleiben sichtbar.
-- [ ] Commit: `feat(suche): nicht mehr angebotene Wohnungen kennzeichnen`
+- [x] Tests: ein Lauf ohne die Wohnung → Zähler 1, noch online; zwei Läufe → nicht mehr online; wieder da → 0; 0 Inserate → keine Änderung und Hinweis „lwb: keine Inserate geliefert, Bestand nicht abgeglichen“; beworbene Wohnung für 700 € bei Grenze 600 € → keine Änderung; Immowelt → keine Änderung.
+- [x] Spalten, Funktion und Aufruf nach jeder erfolgreich gelesenen Quelle einbauen.
+- [x] Oberfläche: Marke „nicht mehr online“ mit „zuletzt gesehen am …“. Wohnungen mit Status „neu“ und dieser Marke erscheinen nur unter „alle inkl. aussortiert“. Beworbene bleiben sichtbar.
+- [x] Commit: `feat(suche): nicht mehr angebotene Wohnungen kennzeichnen`
 
 **Fertig, wenn:** Ein verschwundenes Inserat nach zwei Läufen erkennbar ist und eine gestörte Quelle nichts falsch markiert.
 
@@ -182,12 +182,12 @@ VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWoh
 - `starter/automatik.sh an [HH:MM] | aus | status`: verwaltet `~/Library/LaunchAgents/de.apartmenthunter.suche.plist`, Standard 08:00 Uhr.
 - Sperrdatei `data/suchlauf.lock` über `fcntl.flock`. Sie gilt für Cockpit und Automatik.
 
-- [ ] Tests: 2 neue passende → eine Mitteilung „2 neue passende Wohnungen“; 0 → keine; alle Quellen fehlgeschlagen → „Suche fehlgeschlagen, bitte Cockpit öffnen“; Sperre belegt → Ende mit Code 0, ohne Abruf und ohne Mitteilung.
-- [ ] Test für `automatik.sh` mit `LAUNCH_ORDNER=tmp_path` und `TROCKEN=1`: Die erzeugte Datei besteht `plutil -lint`, enthält den Projektpfad und die gewählte Uhrzeit.
-- [ ] Umsetzen. Der Cockpit-Knopf meldet bei belegter Sperre „Ein Suchlauf läuft bereits“.
-- [ ] Dashboard: „Automatische Suche: täglich 08:00“ oder „aus“ samt Befehl zum Einschalten anzeigen.
-- [ ] README: einschalten, ausschalten, Hinweis, dass macOS einen verpassten Lauf nach dem Aufwachen nachholt, bei ausgeschaltetem Mac aber nicht.
-- [ ] Commit: `feat(suche): täglicher Suchlauf mit Mitteilung`
+- [x] Tests: 2 neue passende → eine Mitteilung „2 neue passende Wohnungen“; 0 → keine; alle Quellen fehlgeschlagen → „Suche fehlgeschlagen, bitte Cockpit öffnen“; Sperre belegt → Ende mit Code 0, ohne Abruf und ohne Mitteilung.
+- [x] Test für `automatik.sh` mit `LAUNCH_ORDNER=tmp_path` und `TROCKEN=1`: Die erzeugte Datei besteht `plutil -lint`, enthält den Projektpfad und die gewählte Uhrzeit.
+- [x] Umsetzen. Der Cockpit-Knopf meldet bei belegter Sperre „Ein Suchlauf läuft bereits“.
+- [x] Dashboard: „Automatische Suche: täglich 08:00“ oder „aus“ samt Befehl zum Einschalten anzeigen.
+- [x] README: einschalten, ausschalten, Hinweis, dass macOS einen verpassten Lauf nach dem Aufwachen nachholt, bei ausgeschaltetem Mac aber nicht.
+- [x] Commit: `feat(suche): täglicher Suchlauf mit Mitteilung`
 
 Die Automatik schaltet Marc selbst ein. Der Umbau legt keinen Zeitplan ungefragt an.
 
@@ -205,11 +205,11 @@ Die Automatik schaltet Marc selbst ein. Der Umbau legt keinen Zeitplan ungefragt
 
 **Schnittstelle:** `Listing.kontakt_email: str | None = None`, Spalte `kontakt_email TEXT`. In `app.js` ein `state.ungespeichert: () => boolean`, das `route()` vor dem Wechsel prüft.
 
-- [ ] Test: VLW-Detailseite mit `mailto:info@vlw-eg.de` → Adresse gespeichert; ohne `mailto:` → `None`.
-- [ ] Anfrage-Dialog: bekannte Adresse eintragen, änderbar lassen. Ohne Adresse: „Diese Quelle nennt keine Mailadresse. Nutze das Kontaktformular im Inserat.“ mit Knopf „Inserat öffnen“.
-- [ ] Profil: Bei ungespeicherten Änderungen vor dem Wechsel „Speichern“, „Verwerfen“ oder „Hier bleiben“ anbieten. Beim Schließen des Tabs die Warnung des Browsers (`beforeunload`) nutzen.
-- [ ] Im Browser prüfen: Wechsel per Klick, per Zurück-Taste und per Tastatur. „Hier bleiben“ erhält Adresse und Eingaben.
-- [ ] Commit: `feat(cockpit): Empfänger vorbelegen und vor Datenverlust warnen`
+- [x] Test: VLW-Detailseite mit `mailto:info@vlw-eg.de` → Adresse gespeichert; ohne `mailto:` → `None`.
+- [x] Anfrage-Dialog: bekannte Adresse eintragen, änderbar lassen. Ohne Adresse: „Diese Quelle nennt keine Mailadresse. Nutze das Kontaktformular im Inserat.“ mit Knopf „Inserat öffnen“.
+- [x] Profil: Bei ungespeicherten Änderungen vor dem Wechsel „Speichern“, „Verwerfen“ oder „Hier bleiben“ anbieten. Beim Schließen des Tabs die Warnung des Browsers (`beforeunload`) nutzen.
+- [x] Im Browser prüfen: Wechsel per Klick, per Zurück-Taste und per Tastatur. „Hier bleiben“ erhält Adresse und Eingaben.
+- [x] Commit: `feat(cockpit): Empfänger vorbelegen und vor Datenverlust warnen`
 
 **Fertig, wenn:** Eine VLW-Anfrage mit Empfänger öffnet und keine Profileingabe ohne Rückfrage verloren geht.
 
@@ -224,6 +224,6 @@ Die Automatik schaltet Marc selbst ein. Der Umbau legt keinen Zeitplan ungefragt
 
 ## Abschluss
 
-- [ ] Alle Tests grün, ein echter Suchlauf mit BGL, VLW und LWB ohne Fehler.
-- [ ] README-Status und Screenshots nur dort erneuern, wo sich die Ansicht geändert hat.
+- [x] Alle Tests grün, ein echter Suchlauf mit BGL, VLW und LWB ohne Fehler.
+- [x] README-Status und Screenshots nur dort erneuern, wo sich die Ansicht geändert hat.
 - [ ] Push, Pull Request und Merge entscheidet Marc.

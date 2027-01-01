@@ -81,19 +81,22 @@ async function sicher(fn, erfolg) {
   try { const r = await fn(); if (erfolg) toast(erfolg); return r; }
   catch (e) { toast(e.message, true); return null; }
 }
-/* Eigener Bestätigungsdialog statt window.confirm() – passt zur Welt, fokussiert „Abbrechen“. */
-function bestaetigen(titel, text, { ja = "Bestätigen", gefahr = false } = {}) {
+/* Eigene Rückfrage statt window.confirm() – passt zur Welt, fokussiert den ersten, sicheren Knopf.
+   knoepfe: [[antwort, beschriftung, klasse?]]. Schließen per Escape zählt als erste Antwort. */
+function fragen(titel, text, knoepfe) {
   const d = $("#bestaetigen");
   d.innerHTML = `<div class="dialog-body"><h2 id="bestaetigen-titel">${esc(titel)}</h2><p class="muted" style="margin:0">${esc(text)}</p></div>
-    <div class="dialog-foot"><button class="btn" value="nein" data-antwort="nein">Abbrechen</button><button class="btn ${gefahr ? "btn-gefahr" : "btn-primary"}" data-antwort="ja">${esc(ja)}</button></div>`;
+    <div class="dialog-foot">${knoepfe.map(([wert, label, klasse = ""]) => `<button class="btn ${klasse}" data-antwort="${wert}">${esc(label)}</button>`).join("")}</div>`;
   return new Promise((ok) => {
-    let antwort = false;
-    $$("[data-antwort]", d).forEach((b) => b.addEventListener("click", () => { antwort = b.dataset.antwort === "ja"; d.close(); }));
+    let antwort = knoepfe[0][0];
+    $$("[data-antwort]", d).forEach((b) => b.addEventListener("click", () => { antwort = b.dataset.antwort; d.close(); }));
     d.addEventListener("close", () => ok(antwort), { once: true });
     d.showModal();
-    $('[data-antwort="nein"]', d).focus();
+    $("[data-antwort]", d).focus();
   });
 }
+const bestaetigen = async (titel, text, { ja = "Bestätigen", gefahr = false } = {}) =>
+  (await fragen(titel, text, [["nein", "Abbrechen"], ["ja", ja, gefahr ? "btn-gefahr" : "btn-primary"]])) === "ja";
 function dateiLesen(datei) {
   return new Promise((ok, fehler) => {
     const r = new FileReader();
@@ -177,7 +180,7 @@ function beobachteLauf() {
       if (state.lauf.exitcode === 0 && l?.abgebrochen) {
         toast(`Suchlauf abgebrochen – ${l.neue_treffer ?? 0} neue Wohnungen wurden gespeichert`);
       } else if (state.lauf.exitcode === 0 && l) {
-        toast(`Suchlauf fertig: ${l.neue_treffer} neue Wohnungen` + (l.fehler.length ? ` · ${l.fehler.length} Fehler` : ""), l.fehler.length > 0);
+        toast(`Suchlauf fertig: ${l.neue_treffer} neue Wohnungen` + (l.fehler.length ? ` · ${l.fehler.length} Fehler` : "") + (l.hinweise?.length ? ` · ${l.hinweise.join(" · ")}` : ""), l.fehler.length > 0);
       } else {
         toast("Suchlauf beendet, ohne fertig zu werden. Was passiert ist, steht im Protokoll unter „Wohnungen finden“.", true,
           { label: "Protokoll", fn: () => { location.hash = "#finden"; } });
@@ -190,9 +193,30 @@ function beobachteLauf() {
 
 /* ---------- Router ---------- */
 const VIEWS = { dashboard: renderDashboard, finden: renderFinden, ergebnisse: renderErgebnisse, followup: renderFollowup, verlauf: renderVerlauf, profil: renderProfil };
+/* Ungespeicherte Eingaben im Profil: vor dem Wechsel nachfragen. Solange die Frage offen ist,
+   zeigt die Adresse weiter auf das Profil – „Hier bleiben“ lässt damit alles, wie es war. */
+async function darfWechseln() {
+  const ziel = location.href;
+  history.replaceState(null, "", "#profil");
+  if (state.frageOffen) return false;
+  state.frageOffen = true;
+  const antwort = await fragen("Änderungen im Profil speichern?", "Du hast Eingaben, die noch nicht gespeichert sind.",
+    [["bleiben", "Hier bleiben"], ["verwerfen", "Verwerfen"], ["speichern", "Speichern", "btn-primary"]]);
+  state.frageOffen = false;
+  if (antwort === "bleiben" || (antwort === "speichern" && !(await state.profilSpeichern()))) return false;
+  state.ungespeichert = null;
+  history.replaceState(null, "", ziel);
+  return true;
+}
+window.addEventListener("beforeunload", (e) => { if (state.ungespeichert?.()) e.preventDefault(); });
 async function route({ fokus = false } = {}) {
   const name = (location.hash || "#dashboard").slice(1).split("?")[0];
   const view = VIEWS[name] ? name : "dashboard";
+  if (state.ungespeichert?.()) {
+    if (view === "profil") return; // z. B. nach einem Suchlauf: neu zeichnen würde die Eingaben verwerfen
+    if (!(await darfWechseln())) return;
+  }
+  if (view !== "profil") state.ungespeichert = null;
   if (view !== "finden") state.suchForm = null;
   $$("#nav a").forEach((a) => (a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   sidebarZu();
@@ -228,7 +252,7 @@ function sidebarZu() {
 async function renderDashboard() {
   const [u, such] = await Promise.all([ladeBadges(), api("/api/suche").catch(() => null)]);
   const name = u.profil.vorname;
-  const gesamt = Object.values(u.status).reduce((a, b) => a + b, 0);
+  const gesamt = Object.values(u.status).reduce((a, b) => a + b, u.nicht_mehr_online || 0);
   const stunde = new Date().getHours();
   const gruss = stunde < 11 ? "Guten Morgen" : stunde < 18 ? "Hallo" : "Guten Abend";
   const l = u.lauf.letzter;
@@ -271,6 +295,8 @@ async function renderDashboard() {
         ${ersterStart ? "" : `<a class="btn btn-ghost-light" href="#ergebnisse">${ICON.home}Ergebnisse ansehen</a>`}
       </div>
     </div>
+    <p class="small muted automatik">${ICON.refresh}${!u.automatik ? "Das Cockpit läuft noch mit einem alten Stand. Bitte neu starten." : u.automatik.uhrzeit ? `Automatische Suche: täglich ${esc(u.automatik.uhrzeit)}`
+      : `Automatische Suche: aus. Zum Einschalten im Terminal ausführen: <code>${esc(u.automatik.befehl)}</code><button type="button" class="btn btn-sm" id="automatik-kopieren">Befehl kopieren</button>`}</p>
     <div class="card kpi-leiste">
       <a class="kpi" href="#ergebnisse"><div class="kpi-icon">${ICON.home}</div><div><div class="kpi-zahl">${u.status.neu || 0}</div><div class="kpi-label">neue Wohnungen</div></div></a>
       <div class="kpi"><div class="kpi-icon info">${ICON.send}</div><div><div class="kpi-zahl">${u.anfragen}</div><div class="kpi-label">Anfragen verschickt</div></div></div>
@@ -297,6 +323,7 @@ async function renderDashboard() {
         </div>
       </div>
     </div>`;
+  $("#automatik-kopieren")?.addEventListener("click", () => sicher(() => navigator.clipboard.writeText(u.automatik.befehl), "Befehl kopiert"));
 }
 function zeileWohnung(w) {
   return `<div class="zeile">
@@ -354,7 +381,7 @@ async function renderFinden() {
                 </div>`).join("")}</div>
             </fieldset>
           </form>
-          <p class="small muted">Die Verfügbarkeit liefern die Quellen bisher nicht mit – der Filter greift nur bei Inseraten mit Datum. Inserate ohne Angabe (z. B. ohne Zimmerzahl) werden nie aussortiert.</p>
+          <p class="small muted">BGL, VLW und LWB nennen ein Einzugsdatum. Wohnungen ohne Angabe bleiben in der Liste.</p>
         </div>
       </div>
       <div class="einst-spalte sticky">
@@ -497,7 +524,9 @@ function zeichneTabelle() {
   const f = state.filter, s = state.sort;
   const q = f.q.toLowerCase();
   const kdu = kduGrenze();
+  // Neue Wohnungen, die nicht mehr online sind, stehen nur unter „alle inkl. aussortiert“.
   let rows = state.listings.filter((w) =>
+    (f.status === "alle" || !(w.status === "neu" && w.nicht_mehr_online)) &&
     (f.status === "alle" || (f.status === "aktiv" ? w.status !== "aussortiert" : w.status === f.status)) &&
     (!f.quelle || w.source === f.quelle) &&
     (!q || `${w.title} ${w.address} ${w.stadtteil}`.toLowerCase().includes(q)));
@@ -519,7 +548,8 @@ function zeichneTabelle() {
       <td class="check-spalte"><input type="checkbox" class="zeile-check" data-waehlen="${w.id}" ${gewaehlt ? "checked" : ""} aria-label="${esc(w.title)} auswählen"></td>
       <td>${w.id}</td>
       <td><button type="button" class="score-btn" data-score="${w.id}" aria-label="Score ${w.score != null ? Math.round(w.score) : "unbekannt"} – Aufschlüsselung anzeigen"><span class="score-mini ${scoreKlasse(w.score ?? 0)}">${w.score != null ? Math.round(w.score) : "–"}</span>${ICON.frage.replace("<svg", '<svg class="frage"')}</button></td>
-      <td class="titel"><a href="${safeUrl(w.link)}" target="_blank" rel="noopener">${esc(w.title)}</a><div class="small muted">${esc(w.address || "")}</div>
+      <td class="titel"><a href="${safeUrl(w.link)}" target="_blank" rel="noopener">${esc(w.title)}</a><div class="small muted">${esc([w.address, w.verfuegbar_ab && `frei ab ${fmtDatum(w.verfuegbar_ab, false)}`].filter(Boolean).join(" · "))}</div>
+        ${w.nicht_mehr_online ? `<div class="small muted"><span class="chip warn">nicht mehr online</span>${w.zuletzt_gesehen ? ` zuletzt gesehen am ${fmtDatum(w.zuletzt_gesehen, false)}` : ""}</div>` : ""}
         ${w.status === "aussortiert" && w.score_details?.ausschlussgrund ? `<div class="small warn-text">${esc(w.score_details.ausschlussgrund)}</div>` : ""}
         ${w.status !== "aussortiert" && w.score_details?.hinweis ? `<div class="small warn-text">Passt nicht mehr zu deinen Filtern: ${esc(w.score_details.hinweis.replace(/^Sucheinstellung: /, ""))}</div>` : ""}</td>
       <td>${esc(w.stadtteil || "–")}</td>
@@ -627,7 +657,9 @@ function mailDialog(id) {
     <div class="dialog-body">
       <h2>Anfrage per Apple Mail</h2>
       <p class="muted" style="margin:0">${esc(w.title || "")}</p>
-      <label class="feld">Empfänger <span class="feld-hinweis">(optional – die Quellen liefern keine Mailadresse)</span><input id="m-an" type="email" placeholder="vermietung@…" autocomplete="off"></label>
+      <label class="feld">Empfänger <span class="feld-hinweis">${w.kontakt_email ? "(aus dem Inserat, änderbar)" : "(optional)"}</span><input id="m-an" type="email" placeholder="vermietung@…" autocomplete="off" value="${esc(w.kontakt_email || "")}"></label>
+      ${w.kontakt_email ? "" : `<div class="hinweis info" style="margin:0">${ICON.alert}<div>Diese Quelle nennt keine Mailadresse. Nutze das Kontaktformular im Inserat.
+        <div style="margin-top:8px"><a class="btn btn-sm" href="${safeUrl(w.link)}" target="_blank" rel="noopener">${ICON.ext}Inserat öffnen</a></div></div></div>`}
       <label class="toggle"><input type="checkbox" id="m-beworben" checked>Status danach auf „angefragt“ setzen</label>
       <label class="toggle"><input type="checkbox" id="m-jobcenter" ${jobcenterVorschlag ? "checked" : ""}>Satz zur Mietübernahme durch das Jobcenter anfügen</label>
       <p class="small muted" style="margin:0">Der Text kommt aus deiner Mail-Vorlage im Profil. Apple Mail öffnet einen Entwurf – abschicken tust du selbst.</p>
@@ -964,14 +996,18 @@ async function renderProfil() {
     </div>`;
   const pForm = $("#p-form");
   let pStand = JSON.stringify(Object.fromEntries(new FormData(pForm)));
-  const pMarkieren = () => { $("#p-ungespeichert").hidden = JSON.stringify(Object.fromEntries(new FormData(pForm))) === pStand; };
+  const pMarkieren = () => { $("#p-ungespeichert").hidden = !state.ungespeichert(); };
+  state.ungespeichert = () => JSON.stringify(Object.fromEntries(new FormData(pForm))) !== pStand;
   pForm.addEventListener("input", pMarkieren);
   pForm.addEventListener("change", pMarkieren);
   const pSpeichern = async (ev) => {
     ev?.preventDefault();
     const daten = Object.fromEntries(new FormData(pForm));
-    if (await sicher(() => api("/api/profil", daten), "Profil gespeichert")) { pStand = JSON.stringify(daten); pMarkieren(); ladeBadges(); }
+    if (!(await sicher(() => api("/api/profil", daten), "Profil gespeichert"))) return false;
+    pStand = JSON.stringify(daten); pMarkieren(); ladeBadges();
+    return true;
   };
+  state.profilSpeichern = () => pSpeichern();
   $("#p-speichern").addEventListener("click", pSpeichern);
   pForm.addEventListener("submit", pSpeichern);
   $("#unt-liste").addEventListener("change", async (e) => {

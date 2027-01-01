@@ -20,6 +20,8 @@ from __future__ import annotations
 import base64
 import json
 import os
+import plistlib
+import shlex
 import subprocess
 import sys
 import threading
@@ -32,9 +34,11 @@ from urllib.parse import urlparse
 import followup
 import historie
 import profil
+import sperre
 import suche
 from dashboard.generator import build_dashboard
-from storage.db import get_active_listings, get_connection, get_listing_by_id, set_listing_status
+from storage.db import (NEU_ABER_OFFLINE, OFFLINE_AB_LAEUFEN, get_active_listings, get_connection, get_listing_by_id,
+                        set_listing_status)
 
 BASIS = Path(__file__).resolve().parent
 APP_DIR = BASIS / "app"
@@ -42,6 +46,8 @@ LAUF_LOG = BASIS / "data" / "letzter_lauf.log"
 LAUF_INFO = BASIS / "data" / "letzter_lauf.json"
 # Kooperative Abbruch-Marke: run.py liest sie zwischen den Schritten und speichert den Zwischenstand.
 LAUF_STOP = BASIS / "data" / "suchlauf_abbrechen"
+# Zeitplan der täglichen Suche, verwaltet von starter/automatik.sh.
+LAUNCH_ORDNER = Path.home() / "Library" / "LaunchAgents"
 PORT = int(os.environ.get("APARTMENTHUNTER_PORT", "8766"))
 # Bevorzugt .venv, dann venv; ohne beides läuft der Suchlauf mit dem Python des Cockpits.
 PYTHON = next((BASIS / d / "bin" / "python" for d in (".venv", "venv") if (BASIS / d / "bin" / "python").exists()),
@@ -77,6 +83,11 @@ def starte_suchlauf() -> dict:
     with _lauf_lock:
         if _lauf["prozess"] is not None and _lauf["prozess"].poll() is None:
             return {"ok": False, "fehler": "Ein Suchlauf läuft bereits"}
+        # Nur prüfen und wieder freigeben: Die Sperre selbst hält gleich run.py.
+        with sperre.suchlauf_sperre() as frei:
+            pass
+        if not frei:  # z. B. die tägliche Suche
+            return {"ok": False, "fehler": "Ein Suchlauf läuft bereits"}
         LAUF_LOG.parent.mkdir(parents=True, exist_ok=True)
         LAUF_STOP.unlink(missing_ok=True)  # Marke eines früheren Abbruchs aufräumen
         log = open(LAUF_LOG, "w", encoding="utf-8")  # noqa: SIM115 – bleibt für den Prozess offen
@@ -86,6 +97,19 @@ def starte_suchlauf() -> dict:
             env={**os.environ, "LANG": "de_DE.UTF-8", "PYTHONUNBUFFERED": "1"})
         _lauf["start"] = datetime.now().isoformat(timespec="seconds")
     return {"ok": True}
+
+
+def automatik_status() -> dict:
+    """Uhrzeit der täglichen Suche oder None, wenn sie aus ist oder auf einen alten Projektordner zeigt."""
+    uhrzeit = None
+    try:
+        plan = plistlib.loads((LAUNCH_ORDNER / "de.apartmenthunter.suche.plist").read_bytes())
+        if str(BASIS / "run.py") in plan["ProgramArguments"]:
+            zeit = plan["StartCalendarInterval"]
+            uhrzeit = f"{zeit['Hour']:02d}:{zeit['Minute']:02d}"
+    except (OSError, KeyError, plistlib.InvalidFileException):
+        pass
+    return {"uhrzeit": uhrzeit, "befehl": f"{shlex.quote(str(BASIS / 'starter' / 'automatik.sh'))} an"}
 
 
 def stoppe_suchlauf() -> dict:
@@ -139,6 +163,7 @@ def _listing_dict(row) -> dict:
         d["ausstattung"] = json.loads(d.get("ausstattung") or "[]")
     except json.JSONDecodeError:
         d["ausstattung"] = []
+    d["nicht_mehr_online"] = d["fehlt_laeufe"] >= OFFLINE_AB_LAEUFEN
     return d
 
 
@@ -193,16 +218,21 @@ def uebersicht_api() -> dict:
         zaehler = {s: 0 for s in STATUSWERTE}
         for row in conn.execute("SELECT status, COUNT(*) AS n FROM listings GROUP BY status"):
             zaehler[row["status"]] = row["n"]
+        # Neue Wohnungen, die es nicht mehr gibt, sollen nicht auf eine Anfrage warten.
+        offline = conn.execute(f"SELECT COUNT(*) FROM listings WHERE {NEU_ABER_OFFLINE}").fetchone()[0]
+        zaehler["neu"] -= offline
         termine = followup.termine(conn)
         top = [_listing_dict(r) for r in conn.execute(
-            "SELECT * FROM listings WHERE status = 'neu' ORDER BY score DESC LIMIT 5")]
+            f"SELECT * FROM listings WHERE status = 'neu' AND NOT {NEU_ABER_OFFLINE} ORDER BY score DESC LIMIT 5")]
     kommend = [t for t in termine if followup.ist_kommend(t, jetzt)]
     kalender = followup.kalender_kopie()
     kal_kommend = [e for e in kalender["events"] if e["start"] >= jetzt]
     return {
         "profil": {"vorname": profil.lade_profil()["vorname"]},
         "lauf": lauf_status(),
+        "automatik": automatik_status(),
         "status": zaehler,
+        "nicht_mehr_online": offline,
         "anfragen": sum(zaehler[s] for s in ("beworben", "besichtigung", "zugesagt", "abgesagt")),
         "termine_kommend": kommend[:6],
         "besichtigungen_kommend": len([t for t in kommend if t["art"] == "besichtigung"]),

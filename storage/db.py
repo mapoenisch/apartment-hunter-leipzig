@@ -32,9 +32,25 @@ CREATE TABLE IF NOT EXISTS listings (
     status_quelle TEXT,
     score REAL,
     score_details TEXT,
+    verfuegbar_ab TEXT,
+    zuletzt_gesehen TEXT,
+    fehlt_laeufe INTEGER NOT NULL DEFAULT 0,
+    kontakt_email TEXT,
     UNIQUE(source, external_id)
 );
 """
+
+# Später dazugekommene Spalten. Ältere Datenbanken bekommen sie beim Öffnen ergänzt.
+NEUE_SPALTEN = {
+    "verfuegbar_ab": "TEXT",
+    "zuletzt_gesehen": "TEXT",
+    "fehlt_laeufe": "INTEGER NOT NULL DEFAULT 0",
+    "kontakt_email": "TEXT",
+}
+
+# So viele Läufe hintereinander muss eine Wohnung fehlen, bis sie als „nicht mehr online“ gilt.
+OFFLINE_AB_LAEUFEN = 2
+NEU_ABER_OFFLINE = f"(status = 'neu' AND fehlt_laeufe >= {OFFLINE_AB_LAEUFEN})"
 
 
 @contextmanager
@@ -51,6 +67,9 @@ def get_connection(db_path: Path = DEFAULT_DB_PATH):
                 "UPDATE listings SET status_quelle = 'manuell' "
                 "WHERE status IN ('beworben', 'besichtigung', 'zugesagt', 'abgesagt')"
             )
+        for name, typ in NEUE_SPALTEN.items():
+            if name not in spalten:
+                conn.execute(f"ALTER TABLE listings ADD COLUMN {name} {typ}")
         yield conn
         conn.commit()
     finally:
@@ -63,22 +82,26 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
         (listing.source, listing.external_id),
     ).fetchone()
 
+    jetzt = datetime.now().isoformat()
     ausstattung_json = json.dumps(listing.ausstattung)
     gefunden_am = (listing.gefunden_am or datetime.now()).isoformat()
+    verfuegbar_ab = listing.verfuegbar_ab.isoformat() if listing.verfuegbar_ab else None
 
     if existing is None:
         conn.execute(
             """INSERT INTO listings
                (source, external_id, title, address, stadtteil, kaltmiete, nebenkosten,
                 warmmiete, kaution, groesse_m2, zimmer, ausstattung, vermietertyp,
-                genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status,
+                verfuegbar_ab, zuletzt_gesehen, kontakt_email)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 listing.source, listing.external_id, listing.title, listing.address,
                 listing.stadtteil, listing.kaltmiete, listing.nebenkosten, listing.warmmiete,
                 listing.kaution, listing.groesse_m2, listing.zimmer, ausstattung_json,
                 listing.vermietertyp, listing.genossenschaftsanteil_eur,
                 int(listing.wbs_pflicht), listing.link, gefunden_am, listing.status,
+                verfuegbar_ab, jetzt, listing.kontakt_email,
             ),
         )
         return True
@@ -86,21 +109,43 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
     conn.execute(
         """UPDATE listings SET title=?, address=?, stadtteil=?, kaltmiete=?, nebenkosten=?,
            warmmiete=?, kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, vermietertyp=?,
-           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=? WHERE id=?""",
+           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=?, verfuegbar_ab=?,
+           zuletzt_gesehen=?, kontakt_email=?, fehlt_laeufe=0 WHERE id=?""",
         (
             listing.title, listing.address, listing.stadtteil, listing.kaltmiete,
             listing.nebenkosten, listing.warmmiete, listing.kaution, listing.groesse_m2,
             listing.zimmer, ausstattung_json, listing.vermietertyp,
             listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht), listing.link,
-            existing["id"],
+            verfuegbar_ab, jetzt, listing.kontakt_email, existing["id"],
         ),
     )
     return False
 
 
+def gleiche_bestand_ab(
+    conn: sqlite3.Connection, source: str, gesehen: set[str], warm_max: float | None
+) -> int:
+    """Zählt Wohnungen hoch, die die Quelle nicht mehr liefert, und gibt deren Anzahl zurück.
+
+    Teurere Wohnungen als die Suchgrenze bleiben außen vor: Sie fehlen, weil
+    nicht nach ihnen gesucht wurde. `gesehen` enthält Kennungen oder Links.
+    """
+    zeilen = conn.execute("SELECT id, external_id, link, warmmiete FROM listings WHERE source = ?", (source,)).fetchall()
+    online = [row for row in zeilen if row["external_id"] in gesehen or row["link"] in gesehen]
+    conn.executemany("UPDATE listings SET fehlt_laeufe = 0 WHERE id = ?", [(row["id"],) for row in online])
+    fehlend = [
+        (row["id"],)
+        for row in zeilen
+        if row not in online
+        and not (warm_max is not None and row["warmmiete"] is not None and row["warmmiete"] > warm_max)
+    ]
+    conn.executemany("UPDATE listings SET fehlt_laeufe = fehlt_laeufe + 1 WHERE id = ?", fehlend)
+    return len(fehlend)
+
+
 def get_active_listings(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute(
-        "SELECT * FROM listings WHERE status != 'aussortiert' ORDER BY score DESC"
+        f"SELECT * FROM listings WHERE status != 'aussortiert' AND NOT {NEU_ABER_OFFLINE} ORDER BY score DESC"
     ).fetchall()
 
 

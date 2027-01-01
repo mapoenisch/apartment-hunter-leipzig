@@ -1,11 +1,16 @@
 import json
+import socket
 import sys
+import time
+import traceback
 from datetime import date, datetime
 from pathlib import Path
 
 import yaml
 
+import benachrichtigung
 import profil
+import sperre
 import suche
 
 from adapters.bgl import BglAdapter
@@ -14,7 +19,7 @@ from adapters.kleinanzeigen_mail import KleinanzeigenMailAdapter
 from adapters.lwb import LwbAdapter
 from adapters.vlw_eg import VlwEgAdapter
 from dashboard.generator import build_dashboard
-from storage.db import get_active_listings, get_all_listings, get_connection, upsert_listing
+from storage.db import get_active_listings, get_all_listings, get_connection, gleiche_bestand_ab, upsert_listing
 
 PROJEKT_ROOT = Path(__file__).resolve().parent
 SCORING_DIR = PROJEKT_ROOT / "wohnung-scoring-engine"
@@ -57,9 +62,9 @@ def _lade_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 
-def _speichere_laufinfo(neue_treffer: int, fehler: list[str], abgebrochen: bool = False) -> None:
+def _speichere_laufinfo(neue_treffer: int, fehler: list[str], hinweise: list[str], abgebrochen: bool = False) -> None:
     info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer,
-            "fehler": fehler, "abgebrochen": abgebrochen}
+            "fehler": fehler, "hinweise": hinweise, "abgebrochen": abgebrochen}
     pfad = PROJEKT_ROOT / "data" / "letzter_lauf.json"
     pfad.parent.mkdir(parents=True, exist_ok=True)
     pfad.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
@@ -88,7 +93,10 @@ def run(
     config = _lade_yaml("scoring_config.yaml")
 
     neue_treffer = 0
+    neue_ids: set[tuple[str, str]] = set()
+    gescheiterte_quellen = 0
     fehler: list[str] = []
+    hinweise: list[str] = []
     abgebrochen = False
 
     connection_kwargs = {"db_path": db_path} if db_path else {}
@@ -100,9 +108,13 @@ def run(
                 abgebrochen = True
                 break
             try:
+                adapter.warm_max = kriterien.get("mietobergrenze_warm")
                 listings = adapter.fetch_listings()
+                if not listings and (adapter.unvollstaendig or adapter.unlesbar):
+                    raise RuntimeError("Inserate gefunden, aber keines lesbar")
             except Exception as exc:
                 fehler.append(f"{name}: {exc}")
+                gescheiterte_quellen += 1
                 continue
 
             for listing in listings:
@@ -113,6 +125,7 @@ def run(
                     listing.gefunden_am = listing.gefunden_am or datetime.now()
                     if upsert_listing(conn, listing):
                         neue_treffer += 1
+                        neue_ids.add((listing.source, listing.external_id))
                 except Exception as exc:
                     fehler.append(f"Speichern von Listing {listing.external_id} ({listing.source}): {exc}")
                     continue
@@ -121,6 +134,16 @@ def run(
             conn.commit()
             if abgebrochen:
                 break
+            if not adapter.liefert_bestand:
+                continue
+            if not listings:
+                hinweise.append(f"{name}: keine Inserate geliefert, Bestand nicht abgeglichen")
+            elif adapter.unvollstaendig:
+                hinweise.append(f"{name}: nicht alle Inserate lesbar, Bestand nicht abgeglichen")
+            else:
+                gesehen = {listing.external_id for listing in listings} | adapter.unlesbar
+                gleiche_bestand_ab(conn, name, gesehen, adapter.warm_max)
+                conn.commit()
 
         # Re-Scoring läuft über ALLE Listings (nicht nur die aktiven), damit ein
         # zuvor wegen zu hoher Miete aussortiertes Listing bei einer späteren
@@ -156,11 +179,12 @@ def run(
                 continue
 
         alle_zeilen = [dict(r) for r in get_active_listings(conn)]
+    neue_passende = sum((z["source"], z["external_id"]) in neue_ids for z in alle_zeilen)
 
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
     if db_path is None:
-        _speichere_laufinfo(neue_treffer, fehler, abgebrochen)
+        _speichere_laufinfo(neue_treffer, fehler, hinweise, abgebrochen)
 
     if abgebrochen:
         print("Suchlauf abgebrochen – bereits gefundene Wohnungen wurden gespeichert.")
@@ -170,6 +194,8 @@ def run(
         print("Fehler bei folgenden Quellen:")
         for eintrag in fehler:
             print(f"  - {eintrag}")
+    for eintrag in hinweise:
+        print(f"Hinweis: {eintrag}")
     print(f"Dashboard aktualisiert: {dashboard_path}")
     if alle_zeilen:
         print("\nTop-Treffer:")
@@ -179,8 +205,45 @@ def run(
             print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {miete})")
 
     STOP_DATEI.unlink(missing_ok=True)
-    return {"neue_treffer": neue_treffer, "fehler": fehler, "dashboard_path": dashboard_path}
+    return {"neue_treffer": neue_treffer, "neue_passende": neue_passende, "fehler": fehler, "hinweise": hinweise,
+            "alle_gescheitert": bool(adapters) and gescheiterte_quellen == len(adapters),
+            "dashboard_path": dashboard_path}
+
+
+def _warte_auf_netz() -> None:
+    """Nach dem Aufwachen ist das WLAN oft noch nicht verbunden. Gibt nach rund zwei Minuten auf."""
+    for _ in range(24):
+        try:
+            with socket.create_connection(("www.bgl.de", 443), timeout=5):
+                return
+        except OSError:
+            time.sleep(5)
+
+
+def main(argumente: list[str]) -> int:
+    automatisch = "--automatisch" in argumente
+    with sperre.suchlauf_sperre() as frei:
+        if not frei:
+            print("Ein Suchlauf läuft bereits.")
+            return 0
+        if not automatisch:
+            run()
+            return 0
+        print(f"\nAutomatischer Suchlauf am {datetime.now():%d.%m.%Y um %H:%M} Uhr")
+        _warte_auf_netz()
+        try:
+            ergebnis = run()
+        except Exception:
+            traceback.print_exc()
+            benachrichtigung.melde("ApartmentHunter", "Suche fehlgeschlagen, bitte Cockpit öffnen")
+            return 1
+        anzahl = ergebnis["neue_passende"]
+        if ergebnis["alle_gescheitert"]:
+            benachrichtigung.melde("ApartmentHunter", "Suche fehlgeschlagen, bitte Cockpit öffnen")
+        elif anzahl:
+            benachrichtigung.melde("ApartmentHunter", f"{anzahl} neue passende Wohnung{'' if anzahl == 1 else 'en'}")
+    return 0
 
 
 if __name__ == "__main__":
-    run()
+    sys.exit(main(sys.argv[1:]))
