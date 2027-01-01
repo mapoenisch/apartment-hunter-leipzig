@@ -191,3 +191,13 @@ def test_dashboard_zeigt_stand_der_automatik(seite, tmp_path):
         "ProgramArguments": ["python", str(cockpit.BASIS / "run.py")], "StartCalendarInterval": {"Hour": 8, "Minute": 0}}))
     seite.reload()
     expect(seite.locator(".automatik")).to_have_text("Automatische Suche: täglich 08:00")
+
+
+def test_dashboard_vertraegt_ein_noch_laufendes_altes_cockpit(seite, monkeypatch):
+    """Nach einem Update liefert der laufende Server schon die neue Oberfläche, aber noch die alten Daten."""
+    neu = cockpit.uebersicht_api
+    monkeypatch.setattr(cockpit, "uebersicht_api", lambda: {
+        k: v for k, v in neu().items() if k not in ("automatik", "nicht_mehr_online")})
+    seite.goto(seite.basis + "#dashboard")
+    expect(seite.locator(".hero")).to_contain_text("2 neue Wohnungen warten auf dich.")
+    expect(seite.locator(".automatik")).to_have_text("Das Cockpit läuft noch mit einem alten Stand. Bitte neu starten.")

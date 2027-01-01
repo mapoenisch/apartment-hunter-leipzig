@@ -144,6 +144,7 @@ starter/automatik.sh status
 
 - ✅ Quellen: VLW eG, BGL (Genossenschaften), LWB (Gesellschaft), Immowelt (Portal), Kleinanzeigen (E-Mail-Suchauftrag)
 - ⏳ Bewusst ausgelassen: ImmoScout24 (CDN-Bot-Sperre), WG Kontakt eG (eigene Wohnungssuche aktuell offline)
+- ✅ Tägliche Suche mit Mac-Mitteilung, erkennt nicht mehr angebotene Wohnungen (VLW, BGL, LWB)
 - ✅ Follow-up-Tracking (`track.py`) + Apple-Calendar-Integration
 - ✅ Cockpit-App mit Dashboard, Suche, Suchergebnissen, Follow-up, Verlauf und Profil & Unterlagen
 - ✅ Scoring über `wohnung-scoring-engine/` (Kriterien und Gewichtung konfigurierbar)

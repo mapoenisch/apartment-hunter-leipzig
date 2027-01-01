@@ -252,7 +252,7 @@ function sidebarZu() {
 async function renderDashboard() {
   const [u, such] = await Promise.all([ladeBadges(), api("/api/suche").catch(() => null)]);
   const name = u.profil.vorname;
-  const gesamt = Object.values(u.status).reduce((a, b) => a + b, u.nicht_mehr_online);
+  const gesamt = Object.values(u.status).reduce((a, b) => a + b, u.nicht_mehr_online || 0);
   const stunde = new Date().getHours();
   const gruss = stunde < 11 ? "Guten Morgen" : stunde < 18 ? "Hallo" : "Guten Abend";
   const l = u.lauf.letzter;
@@ -295,7 +295,7 @@ async function renderDashboard() {
         ${ersterStart ? "" : `<a class="btn btn-ghost-light" href="#ergebnisse">${ICON.home}Ergebnisse ansehen</a>`}
       </div>
     </div>
-    <p class="small muted automatik">${ICON.refresh}${u.automatik.uhrzeit ? `Automatische Suche: täglich ${esc(u.automatik.uhrzeit)}`
+    <p class="small muted automatik">${ICON.refresh}${!u.automatik ? "Das Cockpit läuft noch mit einem alten Stand. Bitte neu starten." : u.automatik.uhrzeit ? `Automatische Suche: täglich ${esc(u.automatik.uhrzeit)}`
       : `Automatische Suche: aus. Zum Einschalten im Terminal ausführen: <code>${esc(u.automatik.befehl)}</code><button type="button" class="btn btn-sm" id="automatik-kopieren">Befehl kopieren</button>`}</p>
     <div class="card kpi-leiste">
       <a class="kpi" href="#ergebnisse"><div class="kpi-icon">${ICON.home}</div><div><div class="kpi-zahl">${u.status.neu || 0}</div><div class="kpi-label">neue Wohnungen</div></div></a>
