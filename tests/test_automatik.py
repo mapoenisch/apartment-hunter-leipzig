@@ -25,8 +25,9 @@ def wohnung(nr, warmmiete=600.0):
 
 
 class Quelle(SourceAdapter):
-    def __init__(self, *wohnungen, fehler=None):
+    def __init__(self, *wohnungen, fehler=None, unvollstaendig=False):
         self.wohnungen, self.fehler, self.abrufe = wohnungen, fehler, 0
+        self.unvollstaendig = unvollstaendig
 
     def fetch_listings(self):
         self.abrufe += 1
@@ -73,6 +74,14 @@ def test_alle_quellen_fehlgeschlagen(automatik):
     kaputt = Quelle(fehler=RuntimeError("weg"))
     assert automatik(kaputt, kaputt) == (0, ["Suche fehlgeschlagen, bitte Cockpit öffnen"])
     assert automatik(kaputt, Quelle()) == (0, [])
+
+
+def test_nur_gestoerte_detailseiten_gelten_als_fehlschlag(automatik):
+    """Übersicht erreichbar, aber kein einziges Inserat lesbar: Das ist kein leeres Suchergebnis."""
+    kaputt, unlesbar = Quelle(fehler=RuntimeError("weg")), Quelle(unvollstaendig=True)
+    assert automatik(unlesbar, kaputt) == (0, ["Suche fehlgeschlagen, bitte Cockpit öffnen"])
+    assert automatik(unlesbar, Quelle()) == (0, [])
+    assert automatik(Quelle(wohnung("1"), unvollstaendig=True), kaputt) == (0, ["1 neue passende Wohnung"])
 
 
 def test_absturz_wird_gemeldet(automatik, monkeypatch):

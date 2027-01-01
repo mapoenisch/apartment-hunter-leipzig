@@ -110,6 +110,8 @@ def run(
             try:
                 adapter.warm_max = kriterien.get("mietobergrenze_warm")
                 listings = adapter.fetch_listings()
+                if not listings and adapter.unvollstaendig:
+                    raise RuntimeError("Inserate gefunden, aber keines lesbar")
             except Exception as exc:
                 fehler.append(f"{name}: {exc}")
                 gescheiterte_quellen += 1
