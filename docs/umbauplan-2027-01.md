@@ -56,14 +56,14 @@ Der Statusschutz ist fachlich am wichtigsten. Teilauftrag 1 steht trotzdem davor
 - `starter/baue_app.sh`: baut nach `${APP_ZIEL:-$HOME/Desktop/ApartmentHunter.app}` und setzt den Projektpfad anstelle des Platzhalters `__PROJEKT__` ein.
 - `tests/conftest.py`: nimmt den Projektordner in `sys.path` auf, damit `import run` in Tests klappt.
 
-- [ ] `einrichten.sh` schreiben und ausführen. Erwartet: `.venv/bin/python -c "import yaml, bs4, requests, playwright"` endet ohne Fehler.
-- [ ] Test `test_app_enthaelt_projektpfad`: baut mit `APP_ZIEL=tmp_path/"Test.app"` und prüft per `osadecompile`, dass der echte Projektpfad enthalten ist und `choose folder` sowie `__PROJEKT__` fehlen.
-- [ ] AppleScript umstellen: Der Pfad steht fest in der App. Fehlt `starter/start_cockpit.sh` dort, erscheint der Dialog „Der Projektordner wurde verschoben. Führe im neuen Ordner starter/baue_app.sh aus.“
-- [ ] `baue_app.sh` baut zuerst im Temp-Ordner und ersetzt die alte App erst nach erfolgreichem Bau. Heute löscht das Skript sie vorher.
-- [ ] `start_cockpit.sh`: Fehlt `.venv`, Abbruch mit Code 1 und der Meldung „Bitte zuerst starter/einrichten.sh ausführen“. Antwortet das Cockpit nach 25 Versuchen nicht, kein Browser, sondern Hinweis auf `data/cockpit.log`. Die App zeigt beide Meldungen als Dialog.
-- [ ] README: Einrichtung auf die zwei Befehle `starter/einrichten.sh` und `starter/baue_app.sh` kürzen.
-- [ ] App bauen, doppelklicken, Suchlauf nur mit BGL starten.
-- [ ] Commit: `fix(starter): Einrichtung und Schreibtisch-App reparieren`
+- [x] `einrichten.sh` schreiben und ausführen. Erwartet: `.venv/bin/python -c "import yaml, bs4, requests, playwright"` endet ohne Fehler.
+- [x] Test `test_app_enthaelt_projektpfad`: baut mit `APP_ZIEL=tmp_path/"Test.app"` und prüft per `osadecompile`, dass der echte Projektpfad enthalten ist und `choose folder` sowie `__PROJEKT__` fehlen.
+- [x] AppleScript umstellen: Der Pfad steht fest in der App. Fehlt `starter/start_cockpit.sh` dort, erscheint der Dialog „Der Projektordner wurde verschoben. Führe im neuen Ordner starter/baue_app.sh aus.“
+- [x] `baue_app.sh` baut zuerst im Temp-Ordner und ersetzt die alte App erst nach erfolgreichem Bau. Heute löscht das Skript sie vorher.
+- [x] `start_cockpit.sh`: Fehlt `.venv`, Abbruch mit Code 1 und der Meldung „Bitte zuerst starter/einrichten.sh ausführen“. Antwortet das Cockpit nach 25 Versuchen nicht, kein Browser, sondern Hinweis auf `data/cockpit.log`. Die App zeigt beide Meldungen als Dialog.
+- [x] README: Einrichtung auf die zwei Befehle `starter/einrichten.sh` und `starter/baue_app.sh` kürzen.
+- [x] App bauen, doppelklicken, Suchlauf nur mit BGL starten.
+- [x] Commit: `fix(starter): Einrichtung und Schreibtisch-App reparieren`
 
 **Fertig, wenn:** Ein Doppelklick ohne Rückfrage das Cockpit öffnet und ein BGL-Suchlauf ohne Fehler endet.
 
@@ -86,7 +86,7 @@ def bestimme_status(alt: str, quelle: str | None, ausschlussgrund: str | None) -
 
 **Regel:** Ein geschützter Status oder die Quelle „manuell“ bleibt immer unverändert. Nur „neu“ und „aussortiert/auto“ wechseln automatisch. Passt eine geschützte Wohnung nicht mehr, bleibt auch ihr letzter Score stehen, und der Grund kommt als `score_details["hinweis"]` dazu.
 
-- [ ] Test `test_bestimme_status` mit diesen Fällen:
+- [x] Test `test_bestimme_status` mit diesen Fällen:
 
 ```python
 @pytest.mark.parametrize("alt,quelle,grund,erwartet", [
@@ -99,11 +99,11 @@ def bestimme_status(alt: str, quelle: str | None, ausschlussgrund: str | None) -
 ])
 ```
 
-- [ ] Test `test_filterwechsel_behaelt_bewerbung`: Fake-Adapter mit einer Wohnung für 600 € warm, Status „beworben“; `run()` mit `warm_max` 800, 500, 800. Nach jedem Lauf: Status „beworben“. Nach dem zweiten: `hinweis` ist gesetzt und der Score unverändert. Nach dem dritten: kein `hinweis`.
-- [ ] `bestimme_status` einbauen und die alte Verzweigung ersetzen. Der Text „Manuell aussortiert“ bleibt erhalten.
-- [ ] Oberfläche: Bei `hinweis` unter dem Status „Passt nicht mehr zu deinen Filtern: …“ zeigen.
-- [ ] Im Cockpit nachstellen: zwei Wohnungen markieren, Grenze senken, suchen. Beide behalten ihren Status, und das Dashboard zählt die Anfrage weiter mit.
-- [ ] Commit: `fix(suche): manuell gesetzten Status nie automatisch ändern`
+- [x] Test `test_filterwechsel_behaelt_bewerbung`: Fake-Adapter mit einer Wohnung für 600 € warm, Status „beworben“; `run()` mit `warm_max` 800, 500, 800. Nach jedem Lauf: Status „beworben“. Nach dem zweiten: `hinweis` ist gesetzt und der Score unverändert. Nach dem dritten: kein `hinweis`.
+- [x] `bestimme_status` einbauen und die alte Verzweigung ersetzen. Der Text „Manuell aussortiert“ bleibt erhalten.
+- [x] Oberfläche: Bei `hinweis` unter dem Status „Passt nicht mehr zu deinen Filtern: …“ zeigen.
+- [x] Im Cockpit nachstellen: zwei Wohnungen markieren, Grenze senken, suchen. Beide behalten ihren Status, und das Dashboard zählt die Anfrage weiter mit.
+- [x] Commit: `fix(suche): manuell gesetzten Status nie automatisch ändern`
 
 **Fertig, wenn:** „beworben“, „besichtigung“, „zugesagt“ und „abgesagt“ jeden Filterwechsel überstehen.
 
