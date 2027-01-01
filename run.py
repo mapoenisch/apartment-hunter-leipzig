@@ -14,7 +14,7 @@ from adapters.kleinanzeigen_mail import KleinanzeigenMailAdapter
 from adapters.lwb import LwbAdapter
 from adapters.vlw_eg import VlwEgAdapter
 from dashboard.generator import build_dashboard
-from storage.db import get_active_listings, get_all_listings, get_connection, upsert_listing
+from storage.db import get_active_listings, get_all_listings, get_connection, gleiche_bestand_ab, upsert_listing
 
 PROJEKT_ROOT = Path(__file__).resolve().parent
 SCORING_DIR = PROJEKT_ROOT / "wohnung-scoring-engine"
@@ -57,9 +57,9 @@ def _lade_yaml(name: str) -> dict:
         return yaml.safe_load(f)
 
 
-def _speichere_laufinfo(neue_treffer: int, fehler: list[str], abgebrochen: bool = False) -> None:
+def _speichere_laufinfo(neue_treffer: int, fehler: list[str], hinweise: list[str], abgebrochen: bool = False) -> None:
     info = {"zeit": datetime.now().isoformat(timespec="seconds"), "neue_treffer": neue_treffer,
-            "fehler": fehler, "abgebrochen": abgebrochen}
+            "fehler": fehler, "hinweise": hinweise, "abgebrochen": abgebrochen}
     pfad = PROJEKT_ROOT / "data" / "letzter_lauf.json"
     pfad.parent.mkdir(parents=True, exist_ok=True)
     pfad.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
@@ -89,6 +89,7 @@ def run(
 
     neue_treffer = 0
     fehler: list[str] = []
+    hinweise: list[str] = []
     abgebrochen = False
 
     connection_kwargs = {"db_path": db_path} if db_path else {}
@@ -122,6 +123,15 @@ def run(
             conn.commit()
             if abgebrochen:
                 break
+            if not adapter.liefert_bestand:
+                continue
+            if not listings:
+                hinweise.append(f"{name}: keine Inserate geliefert, Bestand nicht abgeglichen")
+            elif adapter.unvollstaendig:
+                hinweise.append(f"{name}: nicht alle Inserate lesbar, Bestand nicht abgeglichen")
+            else:
+                gleiche_bestand_ab(conn, name, {listing.external_id for listing in listings}, adapter.warm_max)
+                conn.commit()
 
         # Re-Scoring läuft über ALLE Listings (nicht nur die aktiven), damit ein
         # zuvor wegen zu hoher Miete aussortiertes Listing bei einer späteren
@@ -161,7 +171,7 @@ def run(
     dashboard_kwargs = {"output_path": dashboard_output} if dashboard_output else {}
     dashboard_path = build_dashboard(alle_zeilen, **dashboard_kwargs)
     if db_path is None:
-        _speichere_laufinfo(neue_treffer, fehler, abgebrochen)
+        _speichere_laufinfo(neue_treffer, fehler, hinweise, abgebrochen)
 
     if abgebrochen:
         print("Suchlauf abgebrochen – bereits gefundene Wohnungen wurden gespeichert.")
@@ -171,6 +181,8 @@ def run(
         print("Fehler bei folgenden Quellen:")
         for eintrag in fehler:
             print(f"  - {eintrag}")
+    for eintrag in hinweise:
+        print(f"Hinweis: {eintrag}")
     print(f"Dashboard aktualisiert: {dashboard_path}")
     if alle_zeilen:
         print("\nTop-Treffer:")
@@ -180,7 +192,7 @@ def run(
             print(f"  [{score_anzeige}] {row['title']} ({row['stadtteil']}, {miete})")
 
     STOP_DATEI.unlink(missing_ok=True)
-    return {"neue_treffer": neue_treffer, "fehler": fehler, "dashboard_path": dashboard_path}
+    return {"neue_treffer": neue_treffer, "fehler": fehler, "hinweise": hinweise, "dashboard_path": dashboard_path}
 
 
 if __name__ == "__main__":

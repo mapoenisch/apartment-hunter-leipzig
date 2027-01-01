@@ -6,7 +6,7 @@ from urllib.parse import unquote, urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from adapters.base import SourceAdapter
+from adapters.base import SourceAdapter, ist_stoerung
 from adapters.browser_utils import USER_AGENT
 from adapters.felder import finde_feld, parse_datum
 from models import Listing
@@ -18,6 +18,7 @@ AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 
 class VlwEgAdapter(SourceAdapter):
     def fetch_listings(self) -> list[Listing]:
+        self.unvollstaendig = False
         response = requests.get(SEARCH_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
         response.raise_for_status()
 
@@ -36,6 +37,7 @@ class VlwEgAdapter(SourceAdapter):
                 )
             except Exception as exc:
                 print(f"VLW eG: Inserat {item['external_id']} übersprungen: {exc}")
+                self.unvollstaendig = self.unvollstaendig or ist_stoerung(exc)
                 continue
             listings.append(listing)
         return listings

@@ -16,6 +16,8 @@ BETREFF_FILTER = "Suchauftrag"
 
 
 class KleinanzeigenMailAdapter(SourceAdapter):
+    liefert_bestand = False  # Mails nennen nur neue Angebote
+
     def fetch_listings(self) -> list[Listing]:
         konfiguration = self._lade_konfiguration()
         rohnachrichten = self._hole_alert_mails(konfiguration)

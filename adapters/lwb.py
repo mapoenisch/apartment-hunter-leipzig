@@ -46,6 +46,7 @@ _DETAIL_EXTRACTION_JS = """
 
 class LwbAdapter(SourceAdapter):
     def fetch_listings(self) -> list[Listing]:
+        self.unvollstaendig = False
         listings = []
         with launch_page() as page:
             page.goto(SEARCH_URL, timeout=30000)
@@ -66,9 +67,11 @@ class LwbAdapter(SourceAdapter):
                     vorherige_werte = _stabilitaets_werte(rohdaten)
                     rohdaten["link"] = page.url
                     listings.append(_build_listing(rohdaten))
+                except ValueError as exc:  # Pflichtangabe fehlt im Inserat
+                    print(f"LWB: Inserat Nr. {index + 1} übersprungen: {exc}")
                 except Exception as exc:
                     print(f"LWB: Inserat Nr. {index + 1} übersprungen: {exc}")
-                    continue
+                    self.unvollstaendig = True
         return listings
 
     def _suchgrenze(self) -> str:

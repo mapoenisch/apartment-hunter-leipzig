@@ -33,12 +33,22 @@ CREATE TABLE IF NOT EXISTS listings (
     score REAL,
     score_details TEXT,
     verfuegbar_ab TEXT,
+    zuletzt_gesehen TEXT,
+    fehlt_laeufe INTEGER NOT NULL DEFAULT 0,
     UNIQUE(source, external_id)
 );
 """
 
 # Später dazugekommene Spalten. Ältere Datenbanken bekommen sie beim Öffnen ergänzt.
-NEUE_SPALTEN = {"verfuegbar_ab": "TEXT"}
+NEUE_SPALTEN = {
+    "verfuegbar_ab": "TEXT",
+    "zuletzt_gesehen": "TEXT",
+    "fehlt_laeufe": "INTEGER NOT NULL DEFAULT 0",
+}
+
+# So viele Läufe hintereinander muss eine Wohnung fehlen, bis sie als „nicht mehr online“ gilt.
+OFFLINE_AB_LAEUFEN = 2
+NEU_ABER_OFFLINE = f"(status = 'neu' AND fehlt_laeufe >= {OFFLINE_AB_LAEUFEN})"
 
 
 @contextmanager
@@ -70,6 +80,7 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
         (listing.source, listing.external_id),
     ).fetchone()
 
+    jetzt = datetime.now().isoformat()
     ausstattung_json = json.dumps(listing.ausstattung)
     gefunden_am = (listing.gefunden_am or datetime.now()).isoformat()
     verfuegbar_ab = listing.verfuegbar_ab.isoformat() if listing.verfuegbar_ab else None
@@ -80,15 +91,15 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
                (source, external_id, title, address, stadtteil, kaltmiete, nebenkosten,
                 warmmiete, kaution, groesse_m2, zimmer, ausstattung, vermietertyp,
                 genossenschaftsanteil_eur, wbs_pflicht, link, gefunden_am, status,
-                verfuegbar_ab)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                verfuegbar_ab, zuletzt_gesehen)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 listing.source, listing.external_id, listing.title, listing.address,
                 listing.stadtteil, listing.kaltmiete, listing.nebenkosten, listing.warmmiete,
                 listing.kaution, listing.groesse_m2, listing.zimmer, ausstattung_json,
                 listing.vermietertyp, listing.genossenschaftsanteil_eur,
                 int(listing.wbs_pflicht), listing.link, gefunden_am, listing.status,
-                verfuegbar_ab,
+                verfuegbar_ab, jetzt,
             ),
         )
         return True
@@ -96,21 +107,40 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
     conn.execute(
         """UPDATE listings SET title=?, address=?, stadtteil=?, kaltmiete=?, nebenkosten=?,
            warmmiete=?, kaution=?, groesse_m2=?, zimmer=?, ausstattung=?, vermietertyp=?,
-           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=?, verfuegbar_ab=? WHERE id=?""",
+           genossenschaftsanteil_eur=?, wbs_pflicht=?, link=?, verfuegbar_ab=?,
+           zuletzt_gesehen=?, fehlt_laeufe=0 WHERE id=?""",
         (
             listing.title, listing.address, listing.stadtteil, listing.kaltmiete,
             listing.nebenkosten, listing.warmmiete, listing.kaution, listing.groesse_m2,
             listing.zimmer, ausstattung_json, listing.vermietertyp,
             listing.genossenschaftsanteil_eur, int(listing.wbs_pflicht), listing.link,
-            verfuegbar_ab, existing["id"],
+            verfuegbar_ab, jetzt, existing["id"],
         ),
     )
     return False
 
 
+def gleiche_bestand_ab(
+    conn: sqlite3.Connection, source: str, gesehene_ids: set[str], warm_max: float | None
+) -> int:
+    """Zählt Wohnungen hoch, die die Quelle nicht mehr liefert, und gibt deren Anzahl zurück.
+
+    Teurere Wohnungen als die Suchgrenze bleiben außen vor: Sie fehlen, weil
+    nicht nach ihnen gesucht wurde.
+    """
+    fehlend = [
+        (row["id"],)
+        for row in conn.execute("SELECT id, external_id, warmmiete FROM listings WHERE source = ?", (source,))
+        if row["external_id"] not in gesehene_ids
+        and not (warm_max is not None and row["warmmiete"] is not None and row["warmmiete"] > warm_max)
+    ]
+    conn.executemany("UPDATE listings SET fehlt_laeufe = fehlt_laeufe + 1 WHERE id = ?", fehlend)
+    return len(fehlend)
+
+
 def get_active_listings(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute(
-        "SELECT * FROM listings WHERE status != 'aussortiert' ORDER BY score DESC"
+        f"SELECT * FROM listings WHERE status != 'aussortiert' AND NOT {NEU_ABER_OFFLINE} ORDER BY score DESC"
     ).fetchall()
 
 

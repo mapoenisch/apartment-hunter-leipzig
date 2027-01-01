@@ -160,10 +160,10 @@ VOLLTEXT = ("Perfekt für Senioren\nSiegfriedstr. 8, 04279 Leipzig, OG02/RE\nWoh
 
 **Regel:** Erst wenn eine Wohnung in **zwei** Läufen hintereinander fehlt, gilt sie als „nicht mehr online“. Der Status bleibt dabei unverändert. Taucht sie wieder auf, springt der Zähler auf 0. Nicht abgeglichen wird bei Abbruch, Fehler, 0 gelieferten Inseraten oder wenn die Wohnung teurer ist als die aktuelle Suchgrenze.
 
-- [ ] Tests: ein Lauf ohne die Wohnung → Zähler 1, noch online; zwei Läufe → nicht mehr online; wieder da → 0; 0 Inserate → keine Änderung und Hinweis „lwb: keine Inserate geliefert, Bestand nicht abgeglichen“; beworbene Wohnung für 700 € bei Grenze 600 € → keine Änderung; Immowelt → keine Änderung.
-- [ ] Spalten, Funktion und Aufruf nach jeder erfolgreich gelesenen Quelle einbauen.
-- [ ] Oberfläche: Marke „nicht mehr online“ mit „zuletzt gesehen am …“. Wohnungen mit Status „neu“ und dieser Marke erscheinen nur unter „alle inkl. aussortiert“. Beworbene bleiben sichtbar.
-- [ ] Commit: `feat(suche): nicht mehr angebotene Wohnungen kennzeichnen`
+- [x] Tests: ein Lauf ohne die Wohnung → Zähler 1, noch online; zwei Läufe → nicht mehr online; wieder da → 0; 0 Inserate → keine Änderung und Hinweis „lwb: keine Inserate geliefert, Bestand nicht abgeglichen“; beworbene Wohnung für 700 € bei Grenze 600 € → keine Änderung; Immowelt → keine Änderung.
+- [x] Spalten, Funktion und Aufruf nach jeder erfolgreich gelesenen Quelle einbauen.
+- [x] Oberfläche: Marke „nicht mehr online“ mit „zuletzt gesehen am …“. Wohnungen mit Status „neu“ und dieser Marke erscheinen nur unter „alle inkl. aussortiert“. Beworbene bleiben sichtbar.
+- [x] Commit: `feat(suche): nicht mehr angebotene Wohnungen kennzeichnen`
 
 **Fertig, wenn:** Ein verschwundenes Inserat nach zwei Läufen erkennbar ist und eine gestörte Quelle nichts falsch markiert.
 

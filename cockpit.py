@@ -34,7 +34,8 @@ import historie
 import profil
 import suche
 from dashboard.generator import build_dashboard
-from storage.db import get_active_listings, get_connection, get_listing_by_id, set_listing_status
+from storage.db import (NEU_ABER_OFFLINE, OFFLINE_AB_LAEUFEN, get_active_listings, get_connection, get_listing_by_id,
+                        set_listing_status)
 
 BASIS = Path(__file__).resolve().parent
 APP_DIR = BASIS / "app"
@@ -139,6 +140,7 @@ def _listing_dict(row) -> dict:
         d["ausstattung"] = json.loads(d.get("ausstattung") or "[]")
     except json.JSONDecodeError:
         d["ausstattung"] = []
+    d["nicht_mehr_online"] = d["fehlt_laeufe"] >= OFFLINE_AB_LAEUFEN
     return d
 
 
@@ -193,9 +195,12 @@ def uebersicht_api() -> dict:
         zaehler = {s: 0 for s in STATUSWERTE}
         for row in conn.execute("SELECT status, COUNT(*) AS n FROM listings GROUP BY status"):
             zaehler[row["status"]] = row["n"]
+        # Neue Wohnungen, die es nicht mehr gibt, sollen nicht auf eine Anfrage warten.
+        offline = conn.execute(f"SELECT COUNT(*) FROM listings WHERE {NEU_ABER_OFFLINE}").fetchone()[0]
+        zaehler["neu"] -= offline
         termine = followup.termine(conn)
         top = [_listing_dict(r) for r in conn.execute(
-            "SELECT * FROM listings WHERE status = 'neu' ORDER BY score DESC LIMIT 5")]
+            f"SELECT * FROM listings WHERE status = 'neu' AND NOT {NEU_ABER_OFFLINE} ORDER BY score DESC LIMIT 5")]
     kommend = [t for t in termine if followup.ist_kommend(t, jetzt)]
     kalender = followup.kalender_kopie()
     kal_kommend = [e for e in kalender["events"] if e["start"] >= jetzt]
@@ -203,6 +208,7 @@ def uebersicht_api() -> dict:
         "profil": {"vorname": profil.lade_profil()["vorname"]},
         "lauf": lauf_status(),
         "status": zaehler,
+        "nicht_mehr_online": offline,
         "anfragen": sum(zaehler[s] for s in ("beworben", "besichtigung", "zugesagt", "abgesagt")),
         "termine_kommend": kommend[:6],
         "besichtigungen_kommend": len([t for t in kommend if t["art"] == "besichtigung"]),

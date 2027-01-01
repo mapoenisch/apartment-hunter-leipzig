@@ -6,6 +6,7 @@ import pytest
 
 import run
 import suche
+from adapters.base import SourceAdapter
 from models import Listing
 from storage.db import get_connection, set_listing_status
 
@@ -27,7 +28,7 @@ def test_bestimme_status(alt, quelle, grund, erwartet):
     assert run.bestimme_status(alt, quelle, grund) == erwartet
 
 
-class FakeAdapter:
+class FakeAdapter(SourceAdapter):
     def fetch_listings(self):
         return [Listing(source="test", external_id="1", title="Testwohnung", address="Teststraße 1, 04103 Leipzig",
                         stadtteil="Zentrum-Ost", kaltmiete=450.0, warmmiete=600.0, nebenkosten=150.0,

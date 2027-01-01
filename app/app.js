@@ -177,7 +177,7 @@ function beobachteLauf() {
       if (state.lauf.exitcode === 0 && l?.abgebrochen) {
         toast(`Suchlauf abgebrochen – ${l.neue_treffer ?? 0} neue Wohnungen wurden gespeichert`);
       } else if (state.lauf.exitcode === 0 && l) {
-        toast(`Suchlauf fertig: ${l.neue_treffer} neue Wohnungen` + (l.fehler.length ? ` · ${l.fehler.length} Fehler` : ""), l.fehler.length > 0);
+        toast(`Suchlauf fertig: ${l.neue_treffer} neue Wohnungen` + (l.fehler.length ? ` · ${l.fehler.length} Fehler` : "") + (l.hinweise?.length ? ` · ${l.hinweise.join(" · ")}` : ""), l.fehler.length > 0);
       } else {
         toast("Suchlauf beendet, ohne fertig zu werden. Was passiert ist, steht im Protokoll unter „Wohnungen finden“.", true,
           { label: "Protokoll", fn: () => { location.hash = "#finden"; } });
@@ -228,7 +228,7 @@ function sidebarZu() {
 async function renderDashboard() {
   const [u, such] = await Promise.all([ladeBadges(), api("/api/suche").catch(() => null)]);
   const name = u.profil.vorname;
-  const gesamt = Object.values(u.status).reduce((a, b) => a + b, 0);
+  const gesamt = Object.values(u.status).reduce((a, b) => a + b, u.nicht_mehr_online);
   const stunde = new Date().getHours();
   const gruss = stunde < 11 ? "Guten Morgen" : stunde < 18 ? "Hallo" : "Guten Abend";
   const l = u.lauf.letzter;
@@ -497,7 +497,9 @@ function zeichneTabelle() {
   const f = state.filter, s = state.sort;
   const q = f.q.toLowerCase();
   const kdu = kduGrenze();
+  // Neue Wohnungen, die nicht mehr online sind, stehen nur unter „alle inkl. aussortiert“.
   let rows = state.listings.filter((w) =>
+    (f.status === "alle" || !(w.status === "neu" && w.nicht_mehr_online)) &&
     (f.status === "alle" || (f.status === "aktiv" ? w.status !== "aussortiert" : w.status === f.status)) &&
     (!f.quelle || w.source === f.quelle) &&
     (!q || `${w.title} ${w.address} ${w.stadtteil}`.toLowerCase().includes(q)));
@@ -520,6 +522,7 @@ function zeichneTabelle() {
       <td>${w.id}</td>
       <td><button type="button" class="score-btn" data-score="${w.id}" aria-label="Score ${w.score != null ? Math.round(w.score) : "unbekannt"} – Aufschlüsselung anzeigen"><span class="score-mini ${scoreKlasse(w.score ?? 0)}">${w.score != null ? Math.round(w.score) : "–"}</span>${ICON.frage.replace("<svg", '<svg class="frage"')}</button></td>
       <td class="titel"><a href="${safeUrl(w.link)}" target="_blank" rel="noopener">${esc(w.title)}</a><div class="small muted">${esc([w.address, w.verfuegbar_ab && `frei ab ${fmtDatum(w.verfuegbar_ab, false)}`].filter(Boolean).join(" · "))}</div>
+        ${w.nicht_mehr_online ? `<div class="small muted"><span class="chip warn">nicht mehr online</span>${w.zuletzt_gesehen ? ` zuletzt gesehen am ${fmtDatum(w.zuletzt_gesehen, false)}` : ""}</div>` : ""}
         ${w.status === "aussortiert" && w.score_details?.ausschlussgrund ? `<div class="small warn-text">${esc(w.score_details.ausschlussgrund)}</div>` : ""}
         ${w.status !== "aussortiert" && w.score_details?.hinweis ? `<div class="small warn-text">Passt nicht mehr zu deinen Filtern: ${esc(w.score_details.hinweis.replace(/^Sucheinstellung: /, ""))}</div>` : ""}</td>
       <td>${esc(w.stadtteil || "–")}</td>

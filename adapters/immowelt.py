@@ -50,6 +50,8 @@ _KARTEN_EXTRACTION_JS = """
 
 
 class ImmoweltAdapter(SourceAdapter):
+    liefert_bestand = False  # nur die erste Trefferseite
+
     def fetch_listings(self) -> list[Listing]:
         listings = []
         with launch_page() as page:

@@ -6,6 +6,7 @@ import pytest
 
 import run
 import suche
+from adapters.base import SourceAdapter
 from adapters.bgl import BglAdapter
 from adapters.felder import parse_datum
 from adapters.vlw_eg import VlwEgAdapter
@@ -33,7 +34,7 @@ def wohnung(nr, verfuegbar_ab):
 def test_filter_verfuegbar(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "STOP_DATEI", tmp_path / "stop")
 
-    class Fake:
+    class Fake(SourceAdapter):
         def fetch_listings(self):
             return [wohnung("spaet", date(2027, 3, 1)), wohnung("frueh", date(2027, 1, 15)), wohnung("offen", None)]
 
