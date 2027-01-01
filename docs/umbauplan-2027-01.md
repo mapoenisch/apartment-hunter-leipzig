@@ -224,6 +224,6 @@ Die Automatik schaltet Marc selbst ein. Der Umbau legt keinen Zeitplan ungefragt
 
 ## Abschluss
 
-- [ ] Alle Tests grün, ein echter Suchlauf mit BGL, VLW und LWB ohne Fehler.
-- [ ] README-Status und Screenshots nur dort erneuern, wo sich die Ansicht geändert hat.
+- [x] Alle Tests grün, ein echter Suchlauf mit BGL, VLW und LWB ohne Fehler.
+- [x] README-Status und Screenshots nur dort erneuern, wo sich die Ansicht geändert hat.
 - [ ] Push, Pull Request und Merge entscheidet Marc.
