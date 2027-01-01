@@ -33,6 +33,21 @@ STANDARD_ADAPTER = [
 ]
 
 
+# Diese Stände setzt nur die suchende Person. Kein Suchlauf darf sie ändern.
+GESCHUETZT = {"beworben", "besichtigung", "zugesagt", "abgesagt"}
+
+
+def bestimme_status(alt: str, quelle: str | None, ausschlussgrund: str | None) -> tuple[str, str | None]:
+    """Neuer Status und neue Statusquelle nach einem Suchlauf.
+
+    Von Hand gesetzte Stände bleiben immer stehen. Automatisch wechseln nur
+    „neu“ und ein automatisches „aussortiert“.
+    """
+    if alt in GESCHUETZT or quelle == "manuell":
+        return alt, "manuell"
+    return ("aussortiert", "auto") if ausschlussgrund else ("neu", None)
+
+
 def _lade_yaml(name: str) -> dict:
     pfad = SCORING_DIR / name
     lokal = PROJEKT_ROOT / "config" / "local_kriterien.yaml"
@@ -116,34 +131,22 @@ def run(
             try:
                 row_dict = dict(row)
                 row_dict["ausstattung"] = json.loads(row_dict["ausstattung"] or "[]")
-                manuell_aussortiert = (
-                    row_dict["status"] == "aussortiert"
-                    and row_dict.get("status_quelle") == "manuell"
-                )
-                score, details, status = score_listing(row_dict, kriterien, config, heute=date.today())
-                if status != "aussortiert":
-                    grund = suche.ausschlussgrund(row_dict, einstellungen)
-                    if grund:
-                        status = "aussortiert"
-                        details = {**details, "ausschlussgrund": f"Sucheinstellung: {grund}"}
-                # Ein automatischer Ausschluss gewinnt immer. Ein manuell
-                # gesetztes "aussortiert" bleibt auch dann erhalten, wenn der
-                # aktuelle Lauf keinen Ausschlussgrund mehr findet.
-                if status == "aussortiert":
-                    neuer_status = "aussortiert"
-                    status_quelle = "manuell" if manuell_aussortiert else "auto"
-                elif manuell_aussortiert:
-                    neuer_status = "aussortiert"
-                    status_quelle = "manuell"
-                    details = {**details, "ausschlussgrund": "Manuell aussortiert"}
-                elif row_dict["status"] == "aussortiert":
-                    neuer_status = "neu"
-                    status_quelle = None
+                score, details, scoring_status = score_listing(row_dict, kriterien, config, heute=date.today())
+                if scoring_status == "aussortiert":
+                    grund = details["ausschlussgrund"]
                 else:
-                    neuer_status = row_dict["status"]
-                    status_quelle = None if neuer_status == "neu" else (
-                        row_dict.get("status_quelle") or "manuell"
-                    )
+                    filtergrund = suche.ausschlussgrund(row_dict, einstellungen)
+                    grund = f"Sucheinstellung: {filtergrund}" if filtergrund else None
+                neuer_status, status_quelle = bestimme_status(row_dict["status"], row_dict.get("status_quelle"), grund)
+                if neuer_status != "aussortiert" and grund:
+                    # Geschützte Wohnung passt nicht mehr: letzte Bewertung behalten, nur darauf hinweisen.
+                    alt = json.loads(row_dict["score_details"] or "{}")
+                    alt.pop("ausschlussgrund", None)
+                    score, details = row_dict["score"], {**alt, "hinweis": grund}
+                elif grund:
+                    details = {**details, "ausschlussgrund": grund}
+                elif neuer_status == "aussortiert":
+                    details = {**details, "ausschlussgrund": "Manuell aussortiert"}
                 conn.execute(
                     "UPDATE listings SET score = ?, score_details = ?, status = ?, status_quelle = ? WHERE id = ?",
                     (score, json.dumps(details), neuer_status, status_quelle, row["id"]),
