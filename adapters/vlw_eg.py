@@ -19,6 +19,7 @@ AUSSTATTUNGS_KEYWORDS = ("Balkon", "Aufzug", "Keller")
 class VlwEgAdapter(SourceAdapter):
     def fetch_listings(self) -> list[Listing]:
         self.unvollstaendig = False
+        self.unlesbar = set()
         response = requests.get(SEARCH_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
         response.raise_for_status()
 
@@ -38,6 +39,8 @@ class VlwEgAdapter(SourceAdapter):
             except Exception as exc:
                 print(f"VLW eG: Inserat {item['external_id']} übersprungen: {exc}")
                 self.unvollstaendig = self.unvollstaendig or ist_stoerung(exc)
+                if not isinstance(exc, requests.RequestException):
+                    self.unlesbar.add(item["external_id"])
                 continue
             listings.append(listing)
         return listings

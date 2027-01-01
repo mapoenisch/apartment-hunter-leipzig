@@ -110,7 +110,7 @@ def run(
             try:
                 adapter.warm_max = kriterien.get("mietobergrenze_warm")
                 listings = adapter.fetch_listings()
-                if not listings and adapter.unvollstaendig:
+                if not listings and (adapter.unvollstaendig or adapter.unlesbar):
                     raise RuntimeError("Inserate gefunden, aber keines lesbar")
             except Exception as exc:
                 fehler.append(f"{name}: {exc}")
@@ -141,7 +141,8 @@ def run(
             elif adapter.unvollstaendig:
                 hinweise.append(f"{name}: nicht alle Inserate lesbar, Bestand nicht abgeglichen")
             else:
-                gleiche_bestand_ab(conn, name, {listing.external_id for listing in listings}, adapter.warm_max)
+                gesehen = {listing.external_id for listing in listings} | adapter.unlesbar
+                gleiche_bestand_ab(conn, name, gesehen, adapter.warm_max)
                 conn.commit()
 
         # Re-Scoring läuft über ALLE Listings (nicht nur die aktiven), damit ein

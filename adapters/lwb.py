@@ -47,6 +47,7 @@ _DETAIL_EXTRACTION_JS = """
 class LwbAdapter(SourceAdapter):
     def fetch_listings(self) -> list[Listing]:
         self.unvollstaendig = False
+        self.unlesbar = set()
         listings = []
         with launch_page() as page:
             page.goto(SEARCH_URL, timeout=30000)
@@ -66,9 +67,11 @@ class LwbAdapter(SourceAdapter):
                     rohdaten = _warte_auf_stabiles_detail(page, vorherige_werte)
                     vorherige_werte = _stabilitaets_werte(rohdaten)
                     rohdaten["link"] = page.url
-                    listings.append(_build_listing(rohdaten))
-                except ValueError as exc:  # Pflichtangabe fehlt im Inserat
-                    print(f"LWB: Inserat Nr. {index + 1} übersprungen: {exc}")
+                    try:
+                        listings.append(_build_listing(rohdaten))
+                    except ValueError as exc:  # Pflichtangabe fehlt im Inserat
+                        print(f"LWB: Inserat Nr. {index + 1} übersprungen: {exc}")
+                        self.unlesbar.add(_external_id(rohdaten))
                 except Exception as exc:
                     print(f"LWB: Inserat Nr. {index + 1} übersprungen: {exc}")
                     self.unvollstaendig = True
@@ -131,6 +134,12 @@ def _parse_euro(value: str) -> float:
     return float(match.group())
 
 
+def _external_id(rohdaten: dict) -> str:
+    nummer = rohdaten["felder"].get(MIETOBJEKTNUMMER_LABEL, "")
+    treffer = re.search(r"\((\d+)\)", nummer)
+    return treffer.group(1) if treffer else nummer or rohdaten["title"]
+
+
 def _build_listing(rohdaten: dict) -> Listing:
     felder = rohdaten["felder"]
 
@@ -142,13 +151,6 @@ def _build_listing(rohdaten: dict) -> Listing:
     kaltmiete = _parse_euro(felder["Kaltmiete"])
     nebenkosten = _parse_euro(felder["Betriebskosten"]) if "Betriebskosten" in felder else None
     kaution = _parse_euro(felder["Kaution"]) if "Kaution" in felder else None
-
-    external_id_match = re.search(r"\((\d+)\)", felder.get("Mietobjektnummer (Angebotsobjekt)", ""))
-    external_id = (
-        external_id_match.group(1)
-        if external_id_match
-        else felder.get("Mietobjektnummer (Angebotsobjekt)", rohdaten["title"])
-    )
 
     detailtext = rohdaten.get("volltext", "")
     volltext = f"{rohdaten['title']} {detailtext}"
@@ -167,7 +169,7 @@ def _build_listing(rohdaten: dict) -> Listing:
 
     return Listing(
         source="lwb",
-        external_id=external_id,
+        external_id=_external_id(rohdaten),
         title=rohdaten["title"],
         address=_adresse(detailtext),
         stadtteil=felder.get("Stadtteil", ""),

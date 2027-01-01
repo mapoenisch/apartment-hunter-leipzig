@@ -13,6 +13,9 @@ class SourceAdapter(ABC):
     liefert_bestand: bool = True
     # Setzt fetch_listings(), wenn einzelne Inserate wegen einer Störung fehlen.
     unvollstaendig: bool = False
+    # Setzt fetch_listings(): Kennungen (external_id oder Link) von Inseraten, die
+    # online sind, deren Angaben sich aber nicht auswerten lassen.
+    unlesbar: set[str] | frozenset[str] = frozenset()
 
     @abstractmethod
     def fetch_listings(self) -> list[Listing]:

@@ -22,8 +22,9 @@ def wohnung(nr, warmmiete=600.0, source="lwb"):
 
 
 class Quelle(SourceAdapter):
-    def __init__(self, *wohnungen, fehler=None, unvollstaendig=False):
+    def __init__(self, *wohnungen, fehler=None, unvollstaendig=False, unlesbar=()):
         self.wohnungen, self.fehler, self.unvollstaendig = wohnungen, fehler, unvollstaendig
+        self.unlesbar = set(unlesbar)
 
     def fetch_listings(self):
         if self.fehler:
@@ -99,6 +100,29 @@ def test_teilweise_gestoerte_quelle_gleicht_nicht_ab(lauf):
     assert ergebnis["hinweise"] == ["lwb: nicht alle Inserate lesbar, Bestand nicht abgeglichen"]
 
 
+def test_unlesbares_inserat_ist_noch_online(lauf):
+    """Steht in der Übersicht, nur die Angaben fehlen: weder verschwunden noch ein Hindernis für die anderen."""
+    lauf(Quelle(wohnung("1"), wohnung("2"), wohnung("3")))
+    lauf(Quelle(wohnung("2")))
+    assert fehlt(lauf) == {"1": 1, "2": 0, "3": 1}
+    lauf(Quelle(wohnung("2"), unlesbar=["1"]))
+    assert fehlt(lauf) == {"1": 0, "2": 0, "3": 2}
+
+
+def test_unlesbares_inserat_wird_auch_am_link_erkannt(lauf):
+    eins, zwei = wohnung("1"), wohnung("2")
+    eins.link = "https://example.org/eins"
+    lauf(Quelle(eins, zwei))
+    lauf(Quelle(zwei, unlesbar=["https://example.org/eins"]))
+    assert fehlt(lauf) == {"1": 0, "2": 0}
+
+
+def test_nur_unlesbare_inserate_sind_ein_fehler(lauf):
+    ergebnis = lauf(Quelle(unlesbar=["1"]))
+    assert ergebnis["fehler"] == ["lwb: Inserate gefunden, aber keines lesbar"]
+    assert ergebnis["alle_gescheitert"]
+
+
 def test_abbruch_gleicht_nicht_ab(lauf):
     lauf(Quelle(wohnung("1"), wohnung("2")))
 
@@ -155,11 +179,12 @@ def test_neue_offline_wohnung_zaehlt_nirgends_mehr_als_neu(lauf, monkeypatch):
     assert (uebersicht["status"]["neu"], uebersicht["nicht_mehr_online"]) == (1, 1)
 
 
-@pytest.mark.parametrize("modul,klasse,such_html", [
-    (bgl, bgl.BglAdapter, '<div class="property-card"><h2 class="card-title"><a href="/1">A</a></h2></div>'),
-    (vlw_eg, vlw_eg.VlwEgAdapter, '<article data-id="1" data-art="WOHNEN"><a href="/1">A</a></article>'),
+@pytest.mark.parametrize("modul,klasse,such_html,kennung", [
+    (bgl, bgl.BglAdapter, '<div class="property-card"><h2 class="card-title"><a href="/1">A</a></h2></div>',
+     bgl.BASE_URL.rstrip("/") + "/1"),
+    (vlw_eg, vlw_eg.VlwEgAdapter, '<article data-id="1" data-art="WOHNEN"><a href="/1">A</a></article>', "1"),
 ])
-def test_netzfehler_auf_detailseite_meldet_unvollstaendig(modul, klasse, such_html, monkeypatch):
+def test_netzfehler_auf_detailseite_meldet_unvollstaendig(modul, klasse, such_html, kennung, monkeypatch):
     monkeypatch.setattr(modul.time, "sleep", lambda s: None)
 
     class Antwort:
@@ -169,16 +194,35 @@ def test_netzfehler_auf_detailseite_meldet_unvollstaendig(modul, klasse, such_ht
             pass
 
     detail_gestoert = True
+    geloescht = requests.HTTPError("404")
+    geloescht.response = requests.Response()
+    geloescht.response.status_code = 404
 
     def get(url, **kw):
         if url != modul.SEARCH_URL and detail_gestoert:
-            raise requests.ConnectionError("weg")
+            raise geloescht if detail_gestoert == "404" else requests.ConnectionError("weg")
         return Antwort()
 
     monkeypatch.setattr(modul.requests, "get", get)
     adapter = klasse()
     assert adapter.fetch_listings() == []
     assert adapter.unvollstaendig
+    detail_gestoert = "404"  # Detailseite gelöscht: Das Inserat darf als verschwunden zählen
+    adapter.fetch_listings()
+    assert not adapter.unvollstaendig and not adapter.unlesbar
     detail_gestoert = False  # Seite lesbar, Inserat aber ohne Mietangabe: kein Ausfall der Quelle
     adapter.fetch_listings()
     assert not adapter.unvollstaendig
+    assert adapter.unlesbar == {kennung}
+
+
+def test_lwb_merkt_sich_inserat_ohne_miete(monkeypatch):
+    from unittest.mock import MagicMock
+    page = MagicMock(url="https://example.org/lwb")
+    page.locator.return_value.count.return_value = 1
+    monkeypatch.setattr(lwb, "launch_page", lambda: MagicMock(__enter__=lambda s: page, __exit__=lambda s, *a: None))
+    monkeypatch.setattr(lwb, "_warte_auf_stabiles_detail", lambda *a: {
+        "felder": {lwb.MIETOBJEKTNUMMER_LABEL: "12.34 (4711)"}, "title": "Ohne Miete", "volltext": ""})
+    adapter = lwb.LwbAdapter()
+    assert adapter.fetch_listings() == []
+    assert adapter.unlesbar == {"4711"} and not adapter.unvollstaendig

@@ -22,6 +22,7 @@ UEBERSCHRIFT_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 class BglAdapter(SourceAdapter):
     def fetch_listings(self) -> list[Listing]:
         self.unvollstaendig = False
+        self.unlesbar = set()
         response = requests.get(SEARCH_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
         response.raise_for_status()
 
@@ -38,6 +39,8 @@ class BglAdapter(SourceAdapter):
             except Exception as exc:
                 print(f"BGL: Inserat {item['link']} übersprungen: {exc}")
                 self.unvollstaendig = self.unvollstaendig or ist_stoerung(exc)
+                if not isinstance(exc, requests.RequestException):
+                    self.unlesbar.add(item["link"])
                 continue
             listings.append(listing)
         return listings

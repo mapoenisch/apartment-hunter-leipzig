@@ -123,17 +123,20 @@ def upsert_listing(conn: sqlite3.Connection, listing: Listing) -> bool:
 
 
 def gleiche_bestand_ab(
-    conn: sqlite3.Connection, source: str, gesehene_ids: set[str], warm_max: float | None
+    conn: sqlite3.Connection, source: str, gesehen: set[str], warm_max: float | None
 ) -> int:
     """Zählt Wohnungen hoch, die die Quelle nicht mehr liefert, und gibt deren Anzahl zurück.
 
     Teurere Wohnungen als die Suchgrenze bleiben außen vor: Sie fehlen, weil
-    nicht nach ihnen gesucht wurde.
+    nicht nach ihnen gesucht wurde. `gesehen` enthält Kennungen oder Links.
     """
+    zeilen = conn.execute("SELECT id, external_id, link, warmmiete FROM listings WHERE source = ?", (source,)).fetchall()
+    online = [row for row in zeilen if row["external_id"] in gesehen or row["link"] in gesehen]
+    conn.executemany("UPDATE listings SET fehlt_laeufe = 0 WHERE id = ?", [(row["id"],) for row in online])
     fehlend = [
         (row["id"],)
-        for row in conn.execute("SELECT id, external_id, warmmiete FROM listings WHERE source = ?", (source,))
-        if row["external_id"] not in gesehene_ids
+        for row in zeilen
+        if row not in online
         and not (warm_max is not None and row["warmmiete"] is not None and row["warmmiete"] > warm_max)
     ]
     conn.executemany("UPDATE listings SET fehlt_laeufe = fehlt_laeufe + 1 WHERE id = ?", fehlend)
