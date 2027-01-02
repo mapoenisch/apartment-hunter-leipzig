@@ -71,11 +71,20 @@ def lade_profil() -> dict:
     return daten
 
 
+def _email_gueltig(email: str) -> bool:
+    """Grobe Prüfung auf name@domain.endung, ohne Regex und damit immer schnell."""
+    if email.count("@") != 1 or any(zeichen.isspace() for zeichen in email):
+        return False
+    name, domain = email.split("@")
+    teile = domain.split(".")
+    return bool(name) and len(teile) >= 2 and all(teile)
+
+
 def speichere_profil(roh: dict) -> dict:
     daten = {k: str(roh.get(k, PROFIL_STANDARD[k]) or "").strip() for k in PROFIL_STANDARD}
     if not daten["mail_vorlage"]:
         daten["mail_vorlage"] = STANDARD_VORLAGE
-    if daten["email"] and not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", daten["email"]):
+    if daten["email"] and not _email_gueltig(daten["email"]):
         raise ValueError("E-Mail-Adresse sieht ungültig aus")
     PROFIL_PFAD.parent.mkdir(parents=True, exist_ok=True)
     PROFIL_PFAD.write_text(json.dumps(daten, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -112,7 +121,7 @@ def lade_hoch(kategorie: str, name: str, inhalt: bytes) -> dict:
     endung = Path(name).suffix.lower()
     if endung not in ENDUNGEN:
         raise ValueError("Erlaubt sind PDF, PNG und JPG")
-    ordner = UNTERLAGEN_DIR / kategorie
+    ordner = innerhalb(UNTERLAGEN_DIR, kategorie)
     ordner.mkdir(parents=True, exist_ok=True)
     stamm = _sicherer_name(name)
     ziel = innerhalb(ordner, f"{stamm}{endung}")
@@ -121,7 +130,7 @@ def lade_hoch(kategorie: str, name: str, inhalt: bytes) -> dict:
         ziel = innerhalb(ordner, f"{stamm}_{i}{endung}")
         i += 1
     ziel.write_bytes(inhalt)
-    return {"ok": True, "pfad": str((ordner / ziel.name).relative_to(BASIS))}
+    return {"ok": True, "pfad": str((UNTERLAGEN_DIR / kategorie / ziel.name).relative_to(BASIS))}
 
 
 def sicherer_pfad(rel: str) -> Path:

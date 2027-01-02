@@ -48,6 +48,12 @@ def test_hochladen_bleibt_in_der_kategorie_und_ueberschreibt_nichts(ablage):
     assert profil.sicherer_pfad(erste["pfad"]).read_bytes() == b"1"
 
 
+@pytest.mark.parametrize("kategorie", ["../mappen", "", "unbekannt"])
+def test_hochladen_nur_in_bekannte_kategorien(ablage, kategorie):
+    with pytest.raises(ValueError, match="Unbekannte Kategorie"):
+        profil.lade_hoch(kategorie, "a.pdf", b"1")
+
+
 def test_loeschen_nur_in_unterlagen(ablage):
     (ablage / "data" / "profil.json").write_text("{}")
     with pytest.raises(ValueError, match="Nur Unterlagen"):
@@ -80,7 +86,7 @@ def test_gueltige_email(ablage, email):
     assert profil.speichere_profil({"email": email})["profil"]["email"] == email
 
 
-@pytest.mark.parametrize("email", ["a@b", "a b@c.de", "a@@b.de", "a@b..de", "a@b.de."])
+@pytest.mark.parametrize("email", ["a@b", "a b@c.de", "a@@b.de", "a@b..de", "a@b.de.", "@b.de", "a@.de", "ab.de"])
 def test_ungueltige_email(ablage, email):
     with pytest.raises(ValueError):
         profil.speichere_profil({"email": email})
