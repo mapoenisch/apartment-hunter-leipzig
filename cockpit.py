@@ -37,6 +37,7 @@ import profil
 import sperre
 import suche
 from dashboard.generator import build_dashboard
+from pfade import innerhalb
 from storage.db import (NEU_ABER_OFFLINE, OFFLINE_AB_LAEUFEN, get_active_listings, get_connection, get_listing_by_id,
                         set_listing_status)
 
@@ -330,8 +331,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"fehler": str(e)}, 500)
         if pfad in ("/", ""):
             pfad = "/index.html"
-        ziel = (APP_DIR / pfad.lstrip("/")).resolve()
-        if not ziel.is_relative_to(APP_DIR.resolve()):
+        try:
+            ziel = innerhalb(APP_DIR, pfad.lstrip("/"))
+        except ValueError:
             return self._json({"fehler": "Nicht erlaubt"}, 403)
         self._datei(ziel)
 
