@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html as htmlmod
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,6 +15,8 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import quote
+
+from pfade import innerhalb
 
 BASIS = Path(__file__).resolve().parent
 PROFIL_PFAD = BASIS / "data" / "profil.json"
@@ -72,7 +75,7 @@ def speichere_profil(roh: dict) -> dict:
     daten = {k: str(roh.get(k, PROFIL_STANDARD[k]) or "").strip() for k in PROFIL_STANDARD}
     if not daten["mail_vorlage"]:
         daten["mail_vorlage"] = STANDARD_VORLAGE
-    if daten["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", daten["email"]):
+    if daten["email"] and not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", daten["email"]):
         raise ValueError("E-Mail-Adresse sieht ungültig aus")
     PROFIL_PFAD.parent.mkdir(parents=True, exist_ok=True)
     PROFIL_PFAD.write_text(json.dumps(daten, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -112,19 +115,22 @@ def lade_hoch(kategorie: str, name: str, inhalt: bytes) -> dict:
     ordner = UNTERLAGEN_DIR / kategorie
     ordner.mkdir(parents=True, exist_ok=True)
     stamm = _sicherer_name(name)
-    ziel = ordner / f"{stamm}{endung}"
+    ziel = innerhalb(ordner, f"{stamm}{endung}")
     i = 2
     while ziel.exists():
-        ziel = ordner / f"{stamm}_{i}{endung}"
+        ziel = innerhalb(ordner, f"{stamm}_{i}{endung}")
         i += 1
     ziel.write_bytes(inhalt)
-    return {"ok": True, "pfad": str(ziel.relative_to(BASIS))}
+    return {"ok": True, "pfad": str((ordner / ziel.name).relative_to(BASIS))}
 
 
 def sicherer_pfad(rel: str) -> Path:
     """Löst einen relativen Pfad auf und erlaubt nur Dateien unter data/."""
-    pfad = (BASIS / rel).resolve()
-    if not pfad.is_relative_to((BASIS / "data").resolve()) or not pfad.is_file():
+    try:
+        pfad = innerhalb(BASIS / "data", os.path.join(BASIS, rel))
+    except ValueError:
+        raise ValueError("Datei nicht gefunden") from None
+    if not pfad.is_file():
         raise ValueError("Datei nicht gefunden")
     return pfad
 

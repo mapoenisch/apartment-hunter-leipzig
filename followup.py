@@ -15,6 +15,7 @@ from email import policy
 from pathlib import Path
 
 from calendar_integration import DEFAULT_CALENDAR_NAME, _escape_applescript_string, create_event
+from pfade import innerhalb
 
 BASIS = Path(__file__).resolve().parent
 IMPORT_DIR = BASIS / "data" / "importe"
@@ -245,7 +246,7 @@ def speichere_import(name: str, inhalt: bytes, ordner: Path = IMPORT_DIR) -> Pat
     if endung not in ERLAUBTE_ENDUNGEN:
         raise ValueError("Erlaubt sind PDF, PNG, JPG, HEIC, EML und TXT")
     ordner.mkdir(parents=True, exist_ok=True)
-    ziel = ordner / f"{datetime.now():%Y%m%d-%H%M%S}_{_sicherer_name(name)}{endung}"
+    ziel = innerhalb(ordner, f"{datetime.now():%Y%m%d-%H%M%S}_{_sicherer_name(name)}{endung}")
     ziel.write_bytes(inhalt)
     return ziel
 
